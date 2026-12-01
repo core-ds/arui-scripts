@@ -22,7 +22,7 @@ import { defineConfig } from '@alfalab/arui-scripts-artifacts';
 
 export default defineConfig({
     docker: {
-        baseImage: 'alfabankui/arui-scripts:26.13.1-slim',
+        baseImage: 'alfabankui/arui-scripts:26.14.0-slim',
         registry: 'registry.example.com',
     },
     nginx: {

@@ -16,12 +16,12 @@ jobs:
       matrix:
         versions: [
           { node: '22.23.5', alpine: '3.23', image: node, dockerfile: Dockerfile, tag: '22.23.5' },
-          { node: '24.22.3', alpine: '3.23', image: node, dockerfile: Dockerfile, tag: '24.22.3' },
-          { node: '26.13.1', alpine: '3.24', image: node, dockerfile: Dockerfile, tag: '26.13.1' },
+          { node: '24.23.0', alpine: '3.23', image: node, dockerfile: Dockerfile, tag: '24.23.0' },
+          { node: '26.14.0', alpine: '3.24', image: node, dockerfile: Dockerfile, tag: '26.14.0' },
 
           { node: '22.23.5', alpine: '3.23', image: node, dockerfile: Dockerfile-slim, tag: '22.23.5-slim' },
-          { node: '24.22.3', alpine: '3.23', image: node, dockerfile: Dockerfile-slim, tag: '24.22.3-slim' },
-          { node: '26.13.1', alpine: '3.24', image: node, dockerfile: Dockerfile-slim, tag: '26.13.1-slim' },
+          { node: '24.23.0', alpine: '3.23', image: node, dockerfile: Dockerfile-slim, tag: '24.23.0-slim' },
+          { node: '26.14.0', alpine: '3.24', image: node, dockerfile: Dockerfile-slim, tag: '26.14.0-slim' },
         ]
     runs-on: ubuntu-latest
     steps:
