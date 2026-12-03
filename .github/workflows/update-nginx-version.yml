@@ -1,0 +1,67 @@
+name: Update NGINX version
+
+on:
+    schedule:
+        - cron: '0 3 * * *'
+    workflow_dispatch:
+        inputs:
+            dry-run:
+                description: Check available updates without changing the pull request
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+jobs:
+    update:
+        if: github.repository == 'core-ds/arui-scripts'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        concurrency:
+            group: update-nginx-version-writer
+            cancel-in-progress: false
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: master
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22.x'
+
+            - name: Check the mainline release and update files
+              id: prepare
+              env:
+                  DRY_RUN: ${{ inputs.dry-run || false }}
+              run: |
+                  args=()
+                  if [ "$DRY_RUN" = 'true' ]; then args+=(--dry-run); fi
+                  node scripts/update-nginx-version.mjs "${args[@]}"
+
+            - name: Check automation credentials
+              if: ${{ !inputs.dry-run }}
+              env:
+                  GH_TOKEN: ${{ secrets.GH_TOKEN }}
+              run: |
+                  if [ -z "$GH_TOKEN" ]; then
+                    echo 'GH_TOKEN is required with contents, pull requests and workflows write access.' >&2
+                    exit 1
+                  fi
+
+            # Run on a clean checkout too so delete-branch can close an obsolete PR.
+            - name: Create, update, or close pull request
+              if: ${{ !inputs.dry-run }}
+              uses: peter-evans/create-pull-request@v8
+              with:
+                  token: ${{ secrets.GH_TOKEN }}
+                  branch: automation/update-nginx-version
+                  base: master
+                  delete-branch: true
+                  title: 'fix(docker): update nginx version'
+                  commit-message: 'fix(docker): update nginx version'
+                  body: |
+                      Updates NGINX from `${{ steps.prepare.outputs.current }}` to `${{ steps.prepare.outputs.latest }}` in the base Docker images.
+
+                      [NGINX mainline release](https://nginx.org/en/download.html) · [Changelog](https://nginx.org/en/CHANGES)
+                  add-paths: ${{ steps.prepare.outputs.files }}
