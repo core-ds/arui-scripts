@@ -4,31 +4,107 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * *'
+  pull_request:
+    branches: [master]
+    paths:
+      - packages/alpine-node-nginx/**
+      - .github/workflows/alpine-nginx-slim.yml
+      - scripts/security/install-scanner.sh
   push:
     branches:
       - master
     paths:
       - packages/alpine-node-nginx/**
+      - .github/workflows/alpine-nginx-slim.yml
+      - scripts/security/install-scanner.sh
+
+permissions:
+  contents: read
 
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         versions: [
           { alpine: '3.23', dockerfile: Dockerfile-nginx-slim, tag: 'nginx-1.31.10-slim' },
         ]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
-
-      - name: Build and push Docker images
-        uses: docker/build-push-action@v1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          path: packages/alpine-node-nginx/
-          dockerfile: packages/alpine-node-nginx/${{ matrix.versions.dockerfile }}
+          persist-credentials: false
+
+      - name: Determine image tag
+        id: tag_info
+        env:
+          BASE_TAG: ${{ matrix.versions.tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/master ]]; then
+            tag="$BASE_TAG"
+          else
+            tag="$BASE_TAG-$(git rev-parse --short HEAD)"
+          fi
+          printf 'final_tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build Docker image locally
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: packages/alpine-node-nginx/
+          file: packages/alpine-node-nginx/${{ matrix.versions.dockerfile }}
+          load: true
+          push: false
+          build-args: |
+            ALPINE_VERSION=${{ matrix.versions.alpine }}
+          tags: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+
+      - name: Install Trivy
+        run: bash scripts/security/install-scanner.sh trivy
+
+      - name: Generate image SBOM
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          trivy image --image-src docker --format cyclonedx \
+            --output "$RUNNER_TEMP/image.cdx.json" "$IMAGE"
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' \
+            "$RUNNER_TEMP/image.cdx.json" > /dev/null
+          docker image inspect --format '{{.Id}}' "$IMAGE" > "$RUNNER_TEMP/image-id.txt"
+
+      - name: Scan image (block High and Critical)
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          set -o pipefail
+          trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL \
+            --exit-code 1 --format table "$IMAGE" 2>&1 | tee "$RUNNER_TEMP/trivy-report.txt"
+
+      - name: Upload image security artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-security-${{ matrix.versions.tag }}
+          path: |
+            ${{ runner.temp }}/image.cdx.json
+            ${{ runner.temp }}/image-id.txt
+            ${{ runner.temp }}/trivy-report.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Log in to Docker Hub
+        if: success() && github.event_name != 'pull_request'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_ACCESS_TOKEN }}
-          repository: alfabankui/arui-scripts
-          build_args: ALPINE_VERSION=${{ matrix.versions.alpine }}
-          tags: ${{ matrix.versions.tag }}
+
+      - name: Push scanned Docker image
+        if: success() && github.event_name != 'pull_request'
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: docker push "$IMAGE"

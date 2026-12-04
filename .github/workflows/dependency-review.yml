@@ -1,29 +1,56 @@
-name: 'Dependency review'
+name: Dependency review
+
 on:
   pull_request:
-    paths:
-      - packages/arui-scripts/**
-      - packages/create-arui-scripts-app/**
+    branches: [master]
+  schedule:
+    - cron: '30 4 * * *'
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
-  discussions: write
   contents: read
-  pull-requests: write
 
 jobs:
   dependency-review:
+    name: Dependency audit (all workspaces)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Use Node.js 22.x
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - name: yarn install
+      - name: Install dependencies without lifecycle builds
+        run: yarn install --immutable --mode=skip-build
+      - name: Audit direct and transitive dependencies (including dev)
+        run: yarn npm audit --all --recursive --severity high
+
+  sbom:
+    name: Dependency SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Trivy
+        run: bash scripts/security/install-scanner.sh trivy
+      - name: Generate monorepo dependency SBOM
         run: |
-          yarn install --immutable
-      - name: Run Audit
-        id: audit
-        run: |
-          yarn turbo audit
+          trivy fs --include-dev-deps --format cyclonedx \
+            --output "$RUNNER_TEMP/dependencies.cdx.json" .
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' \
+            "$RUNNER_TEMP/dependencies.cdx.json" > /dev/null
+      - name: Upload dependency SBOM
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-sbom
+          path: ${{ runner.temp }}/dependencies.cdx.json
+          if-no-files-found: error
+          retention-days: 90

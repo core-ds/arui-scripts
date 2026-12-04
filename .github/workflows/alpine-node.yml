@@ -4,15 +4,29 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * *'
+  pull_request:
+    branches: [master]
+    paths:
+      - packages/alpine-node-nginx/**
+      - .github/workflows/alpine-node.yml
+      - scripts/security/install-scanner.sh
+      - scripts/security/check-node-runtime.mjs
   push:
     branches:
       - master
     paths:
       - packages/alpine-node-nginx/**
+      - .github/workflows/alpine-node.yml
+      - scripts/security/install-scanner.sh
+      - scripts/security/check-node-runtime.mjs
+
+permissions:
+  contents: read
 
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         versions: [
           { node: '22.23.5', alpine: '3.23', image: node, dockerfile: Dockerfile, tag: '22.23.5' },
@@ -24,42 +38,144 @@ jobs:
           { node: '26.14.0', alpine: '3.24', image: node, dockerfile: Dockerfile-slim, tag: '26.14.0-slim' },
         ]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Get git short SHA
-        id: git_info
-        run: |
-          echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-          echo "is_master=${{ github.ref_name == 'master' }}" >> $GITHUB_OUTPUT
-
-      - name: Determine tag
+      - name: Determine image tag
         id: tag_info
+        env:
+          BASE_TAG: ${{ matrix.versions.tag }}
         run: |
-          if [ "${{ steps.git_info.outputs.is_master }}" = "true" ]; then
-            echo "final_tag=${{ matrix.versions.tag }}" >> $GITHUB_OUTPUT
+          if [[ "$GITHUB_REF" == refs/heads/master ]]; then
+            tag="$BASE_TAG"
           else
-            echo "final_tag=${{ matrix.versions.tag }}-${{ steps.git_info.outputs.short_sha }}" >> $GITHUB_OUTPUT
+            tag="$BASE_TAG-$(git rev-parse --short HEAD)"
           fi
+          printf 'final_tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_ACCESS_TOKEN }}
-
-      - name: Build and push Docker images
-        uses: docker/build-push-action@v5
+      - name: Build Docker image with provenance
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: packages/alpine-node-nginx/
           file: packages/alpine-node-nginx/${{ matrix.versions.dockerfile }}
-          push: true
+          platforms: linux/amd64
+          provenance: mode=max
+          outputs: type=oci,dest=${{ runner.temp }}/node-image,tar=false
           build-args: |
             NODE_VERSION=${{ matrix.versions.node }}
             ALPINE_VERSION=${{ matrix.versions.alpine }}
             NODE_BASE_IMAGE=${{ matrix.versions.image }}
           tags: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+
+      - name: Load image for local scans
+        shell: bash
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          source="oci:$RUNNER_TEMP/node-image"
+          if ! skopeo inspect --raw "$source" | jq -e '
+            any(.manifests[]; .annotations["vnd.docker.reference.type"] == "attestation-manifest")
+          ' > /dev/null; then
+            echo "::error::Could not verify a BuildKit attestation in the OCI image."
+            exit 1
+          fi
+          config_hash=$(skopeo inspect --raw --config "$source" | sha256sum)
+
+          docker_archive="$RUNNER_TEMP/node-image.docker.tar"
+          trap 'rm -f "$docker_archive"' EXIT
+          skopeo copy "$source" "docker-archive:$docker_archive:$IMAGE"
+          docker load --input "$docker_archive"
+
+          loaded_id=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+          if [[ "$loaded_id" != "sha256:${config_hash%% *}" ]]; then
+            echo "::error::Loaded Docker image does not match the OCI image to publish."
+            exit 1
+          fi
+
+      - name: Install Trivy
+        run: bash scripts/security/install-scanner.sh trivy
+
+      - name: Generate image SBOM
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          trivy image --image-src docker --format cyclonedx \
+            --output "$RUNNER_TEMP/image.cdx.json" "$IMAGE"
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' \
+            "$RUNNER_TEMP/image.cdx.json" > /dev/null
+          docker image inspect --format '{{.Id}}' "$IMAGE" > "$RUNNER_TEMP/image-id.txt"
+
+      - name: Scan image for High and Critical vulnerabilities
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          findings_exit=10
+          scan_exit=0
+          report="$RUNNER_TEMP/trivy-report.txt"
+          trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL \
+            --exit-code "$findings_exit" --format table "$IMAGE" > "$report" 2>&1 || scan_exit=$?
+          cat "$report"
+
+          case "$scan_exit" in
+            0)
+              ;;
+            "$findings_exit")
+              printf '::warning title=Trivy found vulnerabilities::%s has HIGH or CRITICAL vulnerabilities. See the image security artifact.\n' "$IMAGE"
+              printf '### Trivy found HIGH or CRITICAL vulnerabilities\n\nImage `%s`. See the image security artifact for the full report.\n' \
+                "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              exit "$scan_exit"
+              ;;
+          esac
+
+      - name: Check Node.js runtime advisories
+        shell: bash
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          {
+            node_version=$(docker run --rm --pull=never --network=none --read-only \
+              --entrypoint=node "$IMAGE" --version)
+            check_dir="$RUNNER_TEMP/node-runtime-check"
+            mkdir -p "$check_dir"
+            cp scripts/security/check-node-runtime.mjs "$check_dir/"
+            npm install --prefix "$check_dir" --no-save --ignore-scripts --no-audit --no-fund semver@7.8.5
+            node "$check_dir/check-node-runtime.mjs" "$node_version"
+          } 2>&1 | tee "$RUNNER_TEMP/node-runtime-report.txt"
+
+      - name: Upload image security artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-security-${{ matrix.versions.tag }}
+          path: |
+            ${{ runner.temp }}/image.cdx.json
+            ${{ runner.temp }}/image-id.txt
+            ${{ runner.temp }}/trivy-report.txt
+            ${{ runner.temp }}/node-runtime-report.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Log in to Docker Hub
+        if: success() && github.event_name != 'pull_request'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_ACCESS_TOKEN }}
+
+      - name: Publish scanned image with provenance
+        if: success() && github.event_name != 'pull_request'
+        env:
+          IMAGE: alfabankui/arui-scripts:${{ steps.tag_info.outputs.final_tag }}
+        run: |
+          skopeo copy --all --preserve-digests \
+            --dest-authfile "${DOCKER_CONFIG:-$HOME/.docker}/config.json" \
+            "oci:$RUNNER_TEMP/node-image" "docker://docker.io/$IMAGE"
