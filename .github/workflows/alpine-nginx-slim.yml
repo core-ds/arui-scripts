@@ -9,6 +9,15 @@ on:
       - master
     paths:
       - packages/alpine-node-nginx/**
+  pull_request:
+    branches:
+      - master
+    paths:
+      - packages/alpine-node-nginx/**
+      - .github/workflows/alpine-nginx-slim.yml
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,14 +30,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v2
+        with:
+          persist-credentials: false
 
-      - name: Build and push Docker images
+      - name: Build Docker image
         uses: docker/build-push-action@v1
         with:
           path: packages/alpine-node-nginx/
           dockerfile: packages/alpine-node-nginx/${{ matrix.versions.dockerfile }}
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_ACCESS_TOKEN }}
+          username: ${{ github.event_name != 'pull_request' && secrets.DOCKER_USERNAME || '' }}
+          password: ${{ github.event_name != 'pull_request' && secrets.DOCKER_ACCESS_TOKEN || '' }}
           repository: alfabankui/arui-scripts
           build_args: ALPINE_VERSION=${{ matrix.versions.alpine }}
           tags: ${{ matrix.versions.tag }}
+          push: ${{ github.event_name != 'pull_request' }}

@@ -17,6 +17,7 @@ alpine-node-nginx
 - 22.23.5, 22.23.5-slim
 - 24.23.0, 24.23.0-slim
 - 26.14.0, 26.14.0-slim
+
 - nginx-1.31.10-slim
 
 Наиболее актуальный список тегов можно найти на [dockerhub](https://hub.docker.com/r/alfabankui/arui-scripts/tags).
@@ -29,6 +30,13 @@ Workflow [Update Node.js versions](../../.github/workflows/update-node-versions.
 Если все версии актуальны, workflow закрывает открытый PR автоматизации.
 
 Обновляются только стабильные minor и patch-версии уже используемых веток Node.js.
+
+### Автоматическое обновление NGINX
+
+[Update NGINX version](../../.github/workflows/update-nginx-version.yml) ежедневно в 06:00 по Москве
+проверяет [mainline-версию NGINX](https://nginx.org/en/download.html). Если вышла новая версия,
+workflow создает или обновляет PR. Когда версия в `master` актуальна, PR закрывается.
+Для ручной проверки используйте `dry-run`.
 
 ### Отличия slim версии от полной
 В slim версии отсутствуют многочисленные модули nginx, которые обычно не нужны в проектах. Например:

@@ -15,7 +15,7 @@
         "publish-packages": "yarn test && changeset version && yarn npm-publish",
         "npm-publish": "yarn workspaces foreach --all --no-private npm publish --access public --tolerate-republish && yarn changeset tag",
         "build": "turbo run build",
-        "test": "node --test scripts/update-node-versions.test.mjs && turbo run build build:app test validate",
+        "test": "node --test scripts/*.test.mjs && turbo run build build:app test validate",
         "test:start": "turbo run build --filter=example... && node packages/arui-scripts/test-start.js",
         "lint": "eslint scripts --ext .mjs --max-warnings=0 && turbo run lint"
     },

@@ -1,6 +1,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
+import { compareVersions } from '../compare-versions.mjs';
+
 import { parseMatrix } from './docker-matrix.mjs';
+
+export { compareVersions } from '../compare-versions.mjs';
 
 export const CONSTANTS_PATH = 'packages/arui-scripts-artifacts/src/docker/constants.ts';
 export const WORKFLOW_PATH = '.github/workflows/alpine-node.yml';
@@ -25,13 +29,6 @@ function assert(condition, message) {
     if (!condition) {
         throw new Error(message);
     }
-}
-
-export function compareVersions(a, b) {
-    const left = a.split('.').map(Number);
-    const right = b.split('.').map(Number);
-
-    return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
 function replaceVersion(source, from, to) {
