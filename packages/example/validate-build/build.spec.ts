@@ -51,6 +51,14 @@ describe('assets-manifest', () => {
             },
         });
     });
+
+    it('should keep assets prefix in the production manifest with shared modules', async () => {
+        const manifestPath = path.join(BUILD_PATH, 'assets/manifest.json');
+        const manifest = JSON.parse(await fs.promises.readFile(manifestPath, 'utf-8'));
+
+        expect(manifest['main.js']).toMatch(/^assets\/main\..+\.js$/);
+        expect(await fileExists(path.join(BUILD_PATH, manifest['main.js']))).toBe(true);
+    });
 });
 
 describe('server', () => {
