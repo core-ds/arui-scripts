@@ -6,6 +6,7 @@ import {
     type CreateModuleLoaderParams,
     type ModuleResourcesGetter,
 } from '../module-loader/create-module-loader';
+import { type ModuleExports } from '../module-loader/module-contract';
 import { createModuleSession } from '../module-loader/module-session';
 import { type ModuleMounterOptions, type MountableModule } from '../module-loader/module-types';
 import { type BaseModuleState, type Loader } from '../module-loader/types';
@@ -75,6 +76,7 @@ export type CreateSsrMounterOptions<
     RunParams,
     GetResourcesParams,
     ModuleState extends BaseModuleState,
+    ModuleType = MountableModule<RunParams, ModuleState>,
 > = {
     /** id загружаемого модуля */
     moduleId: string;
@@ -95,11 +97,7 @@ export type CreateSsrMounterOptions<
      */
     stylesMode?: StylesMode;
 } & Omit<
-    CreateModuleLoaderParams<
-        MountableModule<RunParams, ModuleState>,
-        GetResourcesParams,
-        ModuleState
-    >,
+    CreateModuleLoaderParams<ModuleType, GetResourcesParams, ModuleState>,
     'moduleId' | 'hostAppId' | 'getModuleResources'
 >;
 
@@ -137,6 +135,10 @@ export function createSsrMounter<
     SsrRunParams = unknown,
     GetResourcesParams = undefined,
     ModuleState extends BaseModuleState = BaseModuleState,
+    ModuleType extends ModuleExports<MountableModule<RunParams, ModuleState>> = MountableModule<
+        RunParams,
+        ModuleState
+    >,
 >({
     moduleId,
     hostAppId,
@@ -144,9 +146,7 @@ export function createSsrMounter<
     fetchStyleContent = createDefaultFetchStyleContent(),
     stylesMode = 'inline',
     ...loaderOptions
-}: CreateSsrMounterOptions<RunParams, GetResourcesParams, ModuleState>) {
-    type ModuleType = MountableModule<RunParams, ModuleState>;
-
+}: CreateSsrMounterOptions<RunParams, GetResourcesParams, ModuleState, ModuleType>) {
     const clientLoaders = new Map<string, Loader<GetResourcesParams, ModuleType>>();
 
     function getClientLoader(instanceId: string) {

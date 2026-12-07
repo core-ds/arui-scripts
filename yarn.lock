@@ -7249,6 +7249,7 @@ __metadata:
   dependencies:
     "@alfalab/arui-scripts-artifacts": "workspace:^"
     "@alfalab/postcss-custom-properties": "npm:^9.1.2"
+    "@alfalab/scripts-modules": "workspace:*"
     "@babel/core": "npm:7.29.7"
     "@babel/plugin-proposal-decorators": "npm:^7.29.7"
     "@babel/plugin-proposal-export-default-from": "npm:^7.29.7"
@@ -7295,6 +7296,7 @@ __metadata:
     "@types/serialize-javascript": "npm:^5.0.4"
     "@types/shelljs": "npm:^0.8.12"
     "@types/tar": "npm:^4.0.5"
+    "@types/validate-npm-package-name": "npm:^3.0.3"
     "@types/webpack-bundle-analyzer": "npm:4.7.0"
     "@types/webpack-node-externals": "npm:^3.0.0"
     assets-webpack-plugin: "npm:7.1.1"
@@ -7371,6 +7373,7 @@ __metadata:
     ts-loader: "npm:9.4.4"
     type-fest: "npm:2.19.0"
     typescript: "npm:6.0.2"
+    validate-npm-package-name: "npm:^5.0.1"
     vite: "npm:^8.3.3"
     vite-tsconfig-paths: "npm:^6.1.1"
     vitest: "npm:^5.0.2"

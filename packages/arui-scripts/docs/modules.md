@@ -174,8 +174,8 @@ export const mount: ModuleMountFunction<ModuleRunParams> = (targetNode, runParam
 ```tsx
 import { createModuleLoader, MountableModule, useModuleMounter } from '@alfalab/scripts-modules';
 
-// У нас возможности передать типы из приложения-модуля в приложение-хост
-// При желании вы можете вынести эти типы в общую библиотеку и использовать оттуда
+// Без генерации контрактов типы нужно описать вручную
+// или вынести в общую библиотеку. Автоматическая генерация описана ниже.
 type ModuleRunParams = {
     theme: string;
     width: number;
@@ -199,6 +199,78 @@ export const MyAwesomeComponent = () => {
     );
 }
 ```
+
+## Генерация пакета контрактов
+
+Пакет контрактов позволяет хосту использовать типы микрофронта без ручного копирования
+
+### В микрофронте
+
+Укажите в конфиге, какие модули экспортировать и задайте имя npm пакета с их типами
+
+```ts
+export default {
+    modules: {
+        shared: {},
+        exposes: {
+            SomeWidget: './src/modules/some-widget/index'
+        },
+        types: {
+            packageName: '@namespace/some-widget-contracts'
+        },
+    },
+};
+```
+
+`arui-scripts build` создаст пакет в `<buildPath>/module-contracts`.
+При стандартном `buildPath` опубликуйте его отдельной командой `npm publish ./.build/module-contracts`.
+
+По умолчанию версия берется из `package.json` микрофронта.
+Переопределить ее можно через `modules.types.version`. Сборка проверяет формат semver.
+
+### В хосте
+
+Установите пакет как `devDependency` и добавьте недостающие зависимости из его `peerDependencies`.
+Передайте `ModuleContracts` в `createTypedModuleLoader`.
+
+```tsx
+import type { ModuleContracts } from '@namespace/some-widget-contracts';
+import { createModuleFetcher, createTypedModuleLoader, useModuleMounter } from '@alfalab/scripts-modules';
+
+const createLoader = createTypedModuleLoader<ModuleContracts>();
+
+const loader = createLoader({
+    moduleId: 'SomeWidget',
+    hostAppId: 'some-host',
+    getModuleResources: createModuleFetcher({ baseUrl: '/some-widget' }),
+});
+
+export const SomeWidget = () => {
+    const { targetElementRef } = useModuleMounter({
+        loader,
+        runParams: { clientId: '123', width: 300 },
+    });
+
+    return <div ref={targetElementRef} />;
+};
+```
+
+TypeScript проверит `moduleId` и переданные `runParams`.
+Например, если `width` у микрофронта имеет тип `number`, строка `'300'` вызовет ошибку.
+Весь объект `runParams` можно опустить. Используйте версию контракта, соответствующую развернутому микрофронту.
+
+Для SSR-модулей используйте `createTypedSsrMounter<ModuleContracts>()` из `@alfalab/scripts-modules/ssr`:
+он принимает только идентификаторы монтируемых модулей и выводит тип `runParams` из контракта.
+Если `moduleId` может принимать несколько значений, переданные `runParams` должны подходить каждому модулю.
+В обоих загрузчиках `getModuleResources` должен возвращать состояние, которое ожидает модуль.
+
+Для генерации нужен TypeScript от 5.3 до 6.x: TypeScript 7 не даёт JS Compiler API, и `build` с `modules.types` на нём завершается ошибкой.
+Формат пакета поддерживает TypeScript 5.3 и новее. Хосту может потребоваться более новая версия, если она нужна для самих деклараций микрофронта или его зависимостей. Проверяйте пакет версией TypeScript, которую использует хост.
+Типы генерируются из точек входа TypeScript, которые Rspack включил в контейнер. В публичных типах используйте оригинальные имена npm-пакетов. Импорты должны разрешаться в те же декларации без специальных условий из конфига микрофронта.
+Каталог `<buildPath>/module-contracts` зарезервирован для пакета типов. Укажите отдельный путь для ресурсов сборки.
+Реализация модуля может импортировать файлы вне каталога проекта (например, соседний пакет монорепы через `paths`), но публичные типы модуля на них ссылаться не должны.
+Compat-модули и project references не поддерживаются.
+Чтобы отключить генерацию, задайте `modules.types: false`.
 
 :warning: **Внимание!** Модуль не будет обновляться при изменении runParams. Это осознанное решение, вы не должны относится к
 параметрам тут с той же легкостью, что и к prop-ам react-компонентов. Очень легко провести параллели между эти двумя
