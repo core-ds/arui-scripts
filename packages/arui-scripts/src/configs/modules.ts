@@ -16,6 +16,66 @@ export function haveExposedDefaultModules() {
 export const MODULES_ENTRY_NAME = 'remoteEntry.js';
 export const MODULES_SEPARATE_BUILD_NAME = 'wmf';
 
+/**
+ * Модули, которые module-federation использует как фолбэк для shared-скоупа.
+ * Их нельзя забирать в общий cacheGroup: чанк станет синхронной зависимостью
+ * экспоуза и будет скачиваться всегда, даже когда хост предоставил библиотеку
+ * в share scope.
+ *
+ * Исключаем только точки входа самих shared-пакетов (`react`, `react-dom`)
+ * и `scheduler`. Их подмодули вроде `react/jsx-runtime` и `react-dom/client`
+ * в fallback не входят и должны попадать в основной чанк.
+ */
+const SHARED_FALLBACK_MODULES =
+    /[\\/]node_modules[\\/](?:react[\\/]index\.js|react[\\/]cjs[\\/]react\.|react-dom[\\/]index\.js|react-dom[\\/]cjs[\\/]react-dom\.|scheduler[\\/])/;
+
+/**
+ * Оптимизация разбиения чанков для wmf-сборки.
+ *
+ * Сборка по умолчанию (cacheGroup `commons` + `vendor`) дробит один экспоуз на
+ * несколько js и css чанков: код приложения в `commons`, вендоры в `vendor`,
+ * плюс отдельные чанки shared-фолбэков. На HTTP/1.1 это лишние соединения,
+ * которые грузятся последовательно.
+ *
+ * Здесь код модуля и вендоры сводятся в один чанк, а shared-фолбэки остаются
+ * отдельными асинхронными чанками module-federation.
+ */
+export function getOptimizedModulesSplitChunks(
+    configName: string,
+): rspack.OptimizationSplitChunksOptions {
+    return {
+        chunks: 'all',
+        minSize: 0,
+        cacheGroups: {
+            // `commons` (chunks: 'initial', minChunks: 2) выносит код приложения
+            // в отдельный чанк — отключаем, он сливается с основным.
+            commons: false,
+            main: {
+                test: (module: { nameForCondition: () => string | undefined }) => {
+                    const request = module.nameForCondition();
+
+                    if (!request || SHARED_FALLBACK_MODULES.test(request)) {
+                        return false;
+                    }
+
+                    return (
+                        /[\\/]node_modules[\\/]/.test(request) ||
+                        /[\\/]src[\\/]/.test(request) ||
+                        request.endsWith('.json')
+                    );
+                },
+                chunks: 'all',
+                minSize: 0,
+                minChunks: 1,
+                // Имя чанка уникально для конфигурации, как и у `vendor` выше.
+                name: `${configName}-main`,
+                priority: 10,
+                enforce: true,
+            },
+        },
+    };
+}
+
 function getModuleFederationContainerName() {
     return configs.modules?.name || configs.normalizedName;
 }

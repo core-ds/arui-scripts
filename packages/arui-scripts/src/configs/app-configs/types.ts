@@ -120,6 +120,13 @@ export type ModuleConfigBase = {
     cssPrefix?: false | string;
     useSeparateBuild?: boolean;
     separateBuildShared?: Shared;
+    /**
+     * Собирать wmf-сборку в минимальное число чанков: один чанк на код модуля
+     * и отдельные асинхронные чанки для shared-библиотек (react/react-dom),
+     * которые грузятся только если хост не предоставил их в share scope.
+     * По умолчанию выключено. Применяется только при `useSeparateBuild: true`.
+     */
+    optimizeModuleChunks?: boolean;
 };
 
 type CompatModuleConfigBase = {

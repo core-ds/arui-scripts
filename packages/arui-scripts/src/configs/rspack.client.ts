@@ -9,6 +9,7 @@ import {
     DefinePlugin,
     IgnorePlugin,
     NormalModuleReplacementPlugin,
+    type OptimizationSplitChunksOptions,
     type RspackPluginInstance,
     type RuleSetRule,
     SwcJsMinimizerRspackPlugin,
@@ -37,6 +38,7 @@ import { babelClientConfig as babelConf } from './babel-client';
 import { babelDependencies } from './babel-dependencies';
 import { addEnvToHtmlTemplate, ClientConfigPlugin } from './client-env-config';
 import {
+    getOptimizedModulesSplitChunks,
     MODULES_SEPARATE_BUILD_NAME,
     patchMainRspackConfigForModules,
     patchRspackConfigForCompat,
@@ -68,6 +70,52 @@ const clientAssetsPlugin = new AssetsPlugin({
     path: configs.clientOutputPath,
     processOutput: processAssetsPluginOutput,
 });
+
+function getClientSplitChunks(
+    mode: 'dev' | 'prod',
+    configName?: string,
+): false | OptimizationSplitChunksOptions {
+    if (mode !== 'prod') {
+        return false;
+    }
+
+    // Для wmf-сборки модулей можно собирать весь код в один чанк,
+    // чтобы один экспоуз не тянул несколько js и css файлов.
+    // Включается флагом modules.options.optimizeModuleChunks.
+    if (
+        configName === MODULES_SEPARATE_BUILD_NAME &&
+        configs.modules?.options?.optimizeModuleChunks
+    ) {
+        return getOptimizedModulesSplitChunks(configName);
+    }
+
+    return {
+        chunks: 'all',
+        cacheGroups: {
+            commons: {
+                chunks: 'initial',
+                minChunks: 2,
+                minSize: 0, // This is example is too small to create commons chunks
+            },
+            vendor: {
+                test: /node_modules/,
+                chunks: 'initial',
+                // Почему то rspack предоставляет некорректные типы для этой функции.
+                name: ((_: unknown, chunks: Array<{ name: string }>, cacheGroupKey: string) => {
+                    if (!configName) {
+                        return 'vendor';
+                    }
+                    // Нам нужно сделать так, чтобы у разных конфигураций были разные имена чанков
+                    const allChunksNames = chunks.map((item) => item.name).join('~');
+
+                    return `${cacheGroupKey}-${allChunksNames}`;
+                }) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+                priority: 10,
+                enforce: true,
+            },
+        },
+    };
+}
 
 function getMinimizeConfig(mode: 'dev' | 'prod') {
     if (mode === 'prod') {
@@ -142,39 +190,7 @@ export const createSingleClientRspackConfig = (
     },
     optimization: {
         ...getMinimizeConfig(mode),
-        splitChunks:
-            mode === 'prod'
-                ? {
-                      chunks: 'all',
-                      cacheGroups: {
-                          commons: {
-                              chunks: 'initial',
-                              minChunks: 2,
-                              minSize: 0, // This is example is too small to create commons chunks
-                          },
-                          vendor: {
-                              test: /node_modules/,
-                              chunks: 'initial',
-                              // Почему то rspack предоставляет некорректные типы для этой функции.
-                              name: ((
-                                  _: unknown,
-                                  chunks: Array<{ name: string }>,
-                                  cacheGroupKey: string,
-                              ) => {
-                                  if (!configName) {
-                                      return 'vendor';
-                                  }
-                                  // Нам нужно сделать так, чтобы у разных конфигураций были разные имена чанков
-                                  const allChunksNames = chunks.map((item) => item.name).join('~');
-
-                                  return `${cacheGroupKey}-${allChunksNames}`;
-                              }) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
-                              priority: 10,
-                              enforce: true,
-                          },
-                      },
-                  }
-                : false,
+        splitChunks: getClientSplitChunks(mode, configName),
         nodeEnv: mode === 'prod' ? 'production' : false,
 
         // Оптимизации времени билда, см https://webpack.js.org/guides/build-performance/
