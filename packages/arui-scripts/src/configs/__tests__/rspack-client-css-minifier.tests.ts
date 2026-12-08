@@ -31,6 +31,15 @@ describe('client CSS minifier', () => {
         expect(getDefaultAppConfig().cssMinifier).toBe('cssnano');
     });
 
+    it('accepts configurations without cssMinifier and uses cssnano', () => {
+        delete configs.cssMinifier;
+
+        expect(() => validateConfig(configs)).not.toThrow();
+        expect(getMainConfig('prod').optimization?.minimizer?.[1]).toBeInstanceOf(
+            CssMinimizerPlugin,
+        );
+    });
+
     it.each(['cssnano', 'lightningcss'] as const)(
         'selects %s and keeps SWC in production',
         (minifier) => {

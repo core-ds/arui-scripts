@@ -93,7 +93,7 @@ export type AppConfigs = {
     };
 
     // CSS
-    cssMinifier: 'cssnano' | 'lightningcss';
+    cssMinifier?: 'cssnano' | 'lightningcss';
     componentsTheme: string | null;
     keepCssVars: boolean;
 
