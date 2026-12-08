@@ -56,6 +56,7 @@ export type AppConfigs = {
     };
 
     // build tuning
+    typedCssModules: boolean;
     buildSizeBudgets: BuildSizeBudgets | null;
     keepPropTypes: boolean;
     /** Значение 'tsc' deprecated; поддерживается только с TypeScript <7. Используйте 'swc' или 'babel'. */

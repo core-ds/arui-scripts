@@ -4,6 +4,7 @@ import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer';
 
 import { configs } from '../../configs/app-configs';
 import { rspackClientConfig } from '../../configs/rspack.client.prod';
+import { generateCssTypes } from '../../configs/typed-css';
 import { loadBrowserslist } from '../util/load-browserslist';
 import { makeTmpDir } from '../util/make-tmp-dir';
 
@@ -31,6 +32,7 @@ const bundleAnalyzerStatsOptions: BundleAnalyzerStatsOptions = {
 
 (async () => {
     loadBrowserslist();
+    if (configs.typedCssModules) await generateCssTypes(rspackClientConfig, configs.appSrc);
     console.log('Starting bundle analysis...');
 
     const clientRspackConfigs = Array.isArray(rspackClientConfig)

@@ -57,6 +57,7 @@ export function getDefaultAppConfig(): AppConfigs {
         },
 
         // build tuning
+        typedCssModules: false,
         buildSizeBudgets: null,
         keepPropTypes: false,
         codeLoader: 'swc',
