@@ -149,10 +149,10 @@ async function main() {
         while (!signal.aborted) {
             signal.throwIfAborted();
             assertRunning(child, childError, output);
-
+                );
             const compiled =
                 /\[Server\][^\n]*compiled successfully/.test(output) &&
-                /\[Client\][^\n]*compiled successfully/.test(output) &&
+                 /\[Client\][^\n]*compiled successfully/.test(output) &&
                 /worker[^\n]*compiled successfully/.test(output) &&
                 /Found 0 errors\. Watching for file changes/.test(output);
 
