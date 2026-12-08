@@ -16,23 +16,80 @@ const loaderPath = require.resolve('./loader');
 
 type UseItem = { loader: string; options?: Record<string, unknown> };
 
+function getCssModuleLoaderIndex(use: RuleSetRule['use']): number {
+    if (!Array.isArray(use)) return -1;
+
+    return use.findIndex(
+        (item) =>
+            typeof item === 'object' &&
+            item?.loader?.includes('css-loader') &&
+            (item.options as { modules?: unknown })?.modules,
+    );
+}
+
 export function cssModuleRules(
     rules: NonNullable<Configuration['module']>['rules'],
 ): RuleSetRule[] {
     return (rules || []).flatMap((rule) => {
         if (!rule || typeof rule !== 'object') return [];
-        const use = Array.isArray(rule.use) ? rule.use : [];
-        const moduleLoader = use.find(
-            (item) =>
-                typeof item === 'object' &&
-                item?.loader?.includes('css-loader') &&
-                (item.options as { modules?: unknown })?.modules,
-        );
 
         return [
-            ...(moduleLoader ? [rule] : []),
+            ...(getCssModuleLoaderIndex(rule.use) >= 0 ? [rule] : []),
             ...cssModuleRules(rule.oneOf),
             ...cssModuleRules(rule.rules),
+        ];
+    });
+}
+
+function createCssTypeLoaders(use: UseItem[], index: number): UseItem[] {
+    const css = use[index];
+    const options = css.options || {};
+    let modules: { namedExport?: boolean } = {};
+
+    if (options.modules && typeof options.modules === 'object') modules = options.modules;
+
+    return [
+        {
+            loader: loaderPath,
+            options: { namedExport: modules.namedExport, esModule: options.esModule },
+        },
+        {
+            ...css,
+            options: {
+                ...options,
+                modules: {
+                    ...modules,
+                    ...(typeof options.modules === 'string' ? { mode: options.modules } : {}),
+                    exportOnlyLocals: true,
+                },
+            },
+        },
+        ...use.slice(index + 1),
+    ];
+}
+
+function createCssTypeRules(rules: NonNullable<Configuration['module']>['rules']): RuleSetRule[] {
+    return (rules || []).flatMap((rule) => {
+        if (!rule || typeof rule !== 'object') return [];
+
+        const index = getCssModuleLoaderIndex(rule.use);
+        const oneOf = createCssTypeRules(rule.oneOf);
+        const children = createCssTypeRules(rule.rules);
+
+        if (index < 0 && !oneOf.length && !children.length) return [];
+
+        // Keep parent conditions and first-match semantics for overlapping CSS rules.
+        const { loader, options, use, ...conditions } = rule;
+        const cssRule = {
+            ...conditions,
+            oneOf: oneOf.length ? oneOf : undefined,
+            rules: children.length ? children : undefined,
+        };
+
+        return [
+            index < 0
+                ? cssRule
+                : { ...cssRule, use: createCssTypeLoaders(use as UseItem[], index) },
         ];
     });
 }
@@ -72,7 +129,7 @@ export function enableTypedCssModules(
     configurations.forEach((config) => {
         cssModuleRules(config.module?.rules).forEach((rule) => {
             const use = rule.use as UseItem[];
-            const index = use.findIndex((item) => item?.loader?.includes('css-loader'));
+            const index = getCssModuleLoaderIndex(rule.use);
 
             if (!use.some((item) => item?.loader === loaderPath))
                 use.splice(index, 0, {
@@ -116,38 +173,7 @@ export async function generateCssTypes(
         const declarations = new Map<string, string>();
 
         for (const config of configurations) {
-            const rules = cssModuleRules(config.module?.rules).map((rule) => {
-                const use = rule.use as UseItem[];
-                const index = use.findIndex((item) => item?.loader?.includes('css-loader'));
-                const css = use[index];
-                const options = css.options || {};
-                let modules: object = {};
-
-                if (options.modules && typeof options.modules === 'object')
-                    modules = options.modules;
-                else if (typeof options.modules === 'string') modules = { mode: options.modules };
-
-                return {
-                    ...rule,
-                    use: [
-                        {
-                            loader: loaderPath,
-                            options: {
-                                namedExport: (modules as { namedExport?: boolean }).namedExport,
-                                esModule: options.esModule,
-                            },
-                        },
-                        {
-                            ...css,
-                            options: {
-                                ...options,
-                                modules: { ...modules, exportOnlyLocals: true },
-                            },
-                        },
-                        ...use.slice(index + 1),
-                    ],
-                } as RuleSetRule;
-            });
+            const rules = createCssTypeRules(config.module?.rules);
 
             if (!rules.length)
                 throw new Error('typedCssModules requires a css-loader modules rule.');

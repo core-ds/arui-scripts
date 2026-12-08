@@ -120,6 +120,28 @@ it('supports named exports and their actual css-loader naming convention', async
     expect(await fs.readFile(typesFile(), 'utf8')).toBe(`${HEADER}export const fooBar: string;\n`);
 }, 30_000);
 
+it('uses the first matching CSS Modules rule in oneOf and falls back for other files', async () => {
+    const components = path.join(root, 'components');
+    const button = path.join(components, 'button.module.css');
+
+    await fs.mkdir(components);
+    await fs.writeFile(button, '.foo-bar { color: red }');
+    await fs.writeFile(stylesheet(), '.foo-bar { color: red }');
+
+    const config = configuration();
+    const fallback = config.module!.rules![0] as RuleSetRule;
+    const named = configuration(true).module!.rules![0] as RuleSetRule;
+
+    config.module!.rules = [{ oneOf: [{ ...named, include: /[\\/]components[\\/]/ }, fallback] }];
+
+    await generateCssTypes(config, root);
+
+    expect(await fs.readFile(`${button}.d.ts`, 'utf8')).toBe(
+        `${HEADER}export const fooBar: string;\n`,
+    );
+    expect(await fs.readFile(typesFile(), 'utf8')).toContain('readonly "foo-bar": string');
+}, 30_000);
+
 it('cleans orphaned generated declarations and preserves handwritten declarations', async () => {
     await fs.writeFile(typesFile(), `${HEADER}export {};\n`);
     const handwritten = path.join(root, 'manual.module.css.d.ts');
