@@ -377,6 +377,32 @@ export default settings;
 #### componentsTheme
 Путь к css файлу с темой для [core-components](https://github.com/core-ds/core-components). По умолчанию `null`.
 
+#### cssMinifier
+
+Выбор минификатора CSS для клиентской production-сборки (включая `start:prod`):
+
+- `cssnano` (по умолчанию) — прежний `CssMinimizerPlugin`.
+- `lightningcss` — встроенный в Rspack [Lightning CSS](https://rspack.dev/plugins/lightning-css-minimizer-rspack-plugin), который может ускорить минификацию и уменьшить размер CSS.
+
+```ts
+import type { PackageSettings } from 'arui-scripts';
+
+const settings: PackageSettings = {
+    cssMinifier: 'lightningcss',
+};
+
+export default settings;
+```
+
+PostCSS, CSS Modules, имена классов, извлечение CSS, JS-минификация и настройки сжатия остаются без изменений.
+Целевые браузеры наследуются от Rspack (`target: 'browserslist'`). Удаление неиспользуемых локальных
+CSS-идентификаторов выключено; ошибки разбора CSS не скрываются. В dev-режиме поведение
+`keepCssVars` не меняется.
+
+Перед включением в production рекомендуется сравнить время сборки, размер CSS (raw/gzip/Brotli)
+и прогнать UI-тесты на целевых браузерах: минификаторы могут генерировать различный CSS.
+Чтобы вернуться к прежнему поведению, удалите настройку или задайте `cssnano`.
+
 #### keepCssVars
 Отключает postcss-custom-properties, css переменные будут оставаться в бандле. По умолчанию `false`.
 

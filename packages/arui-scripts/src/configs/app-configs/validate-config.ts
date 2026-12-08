@@ -6,6 +6,12 @@ import { validateBuildSizeBudgets } from './validate-build-size-budgets';
 export function validateConfig(config: AppContextWithConfigs) {
     validateBuildSizeBudgets(config.buildSizeBudgets);
 
+    if (config.cssMinifier !== 'cssnano' && config.cssMinifier !== 'lightningcss') {
+        throw new Error(
+            'Настройка `cssMinifier` должна иметь значение "cssnano" или "lightningcss".',
+        );
+    }
+
     const tscSettings = (['codeLoader', 'jestCodeTransformer'] as const).filter(
         (key) => config[key] === 'tsc',
     );
