@@ -18,7 +18,7 @@ alpine-node-nginx
 - 24.24.0, 24.24.0-slim
 - 26.15.0, 26.15.0-slim
 
-- nginx-1.31.10-slim
+- nginx-1.31.11-slim
 
 Наиболее актуальный список тегов можно найти на [dockerhub](https://hub.docker.com/r/alfabankui/arui-scripts/tags).
 
