@@ -14,9 +14,9 @@ alpine-node-nginx
 
 ### Список доступных версий образа:
 
-- 22.23.5, 22.23.5-slim
-- 24.23.0, 24.23.0-slim
-- 26.14.0, 26.14.0-slim
+- 22.24.0, 22.24.0-slim
+- 24.24.0, 24.24.0-slim
+- 26.15.0, 26.15.0-slim
 
 - nginx-1.31.10-slim
 
@@ -58,11 +58,11 @@ workflow создает или обновляет PR. Когда версия в
 Если вы хотите собрать локально, выполните
 
 ```sh
-docker build --build-arg NODE_VERSION=24.23.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test .
+docker build --build-arg NODE_VERSION=24.24.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test .
 ```
 Или для slim версии:
 ```sh
-docker build --build-arg NODE_VERSION=24.23.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test -f Dockerfile-slim .
+docker build --build-arg NODE_VERSION=24.24.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test -f Dockerfile-slim .
 ```
 
 ### Локальная сборка на arm-процессорах
@@ -70,5 +70,5 @@ docker build --build-arg NODE_VERSION=24.23.0 --build-arg ALPINE_VERSION=3.23 -t
 его на наших серверах будет невозможно. Поэтому собирать нужно немного иначе:
 
 ```sh
-docker buildx build --platform linux/amd64 --build-arg NODE_VERSION=24.23.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test -f Dockerfile-slim --load .
+docker buildx build --platform linux/amd64 --build-arg NODE_VERSION=24.24.0 --build-arg ALPINE_VERSION=3.23 -t alfabankui/arui-scripts:test -f Dockerfile-slim --load .
 ```
