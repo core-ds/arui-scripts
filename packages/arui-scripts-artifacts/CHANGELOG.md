@@ -1,5 +1,11 @@
 # @alfalab/arui-scripts-artifacts
 
+## 1.0.6
+
+### Patch Changes
+
+-   [#678](https://github.com/core-ds/arui-scripts/pull/678) [`443c74fa`](https://github.com/core-ds/arui-scripts/commit/443c74fa538ec3e0409424f300afda2c397b0ab9) Thanks [@core-ds-bot](https://github.com/core-ds-bot)! - Обновление базового контейнера до Node.js 26.15.0.
+
 ## 1.0.5
 
 ### Patch Changes

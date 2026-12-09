@@ -1,5 +1,12 @@
 # arui-scripts
 
+## 26.0.4
+
+### Patch Changes
+
+-   Updated dependencies [[`443c74fa`](https://github.com/core-ds/arui-scripts/commit/443c74fa538ec3e0409424f300afda2c397b0ab9)]:
+    -   @alfalab/arui-scripts-artifacts@1.0.6
+
 ## 26.0.3
 
 ### Patch Changes
