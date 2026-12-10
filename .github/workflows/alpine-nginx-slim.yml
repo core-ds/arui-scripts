@@ -24,7 +24,7 @@ jobs:
     strategy:
       matrix:
         versions: [
-          { alpine: '3.23', dockerfile: Dockerfile-nginx-slim, tag: 'nginx-1.31.11-slim' },
+          { alpine: '3.25', dockerfile: Dockerfile-nginx-slim, tag: 'nginx-1.31.11-slim' },
         ]
     runs-on: ubuntu-latest
     steps:
