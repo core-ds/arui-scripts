@@ -1,7 +1,8 @@
 import path from 'path';
+import { pipeline } from 'stream/promises';
 
 import fs from 'fs-extra';
-import { create as createTar } from 'tar';
+import { pack } from 'tar-fs';
 
 import { resolveArtifactsConfig } from '../config';
 import { type ArtifactsOptions, type ResolvedArtifactsConfig } from '../config/types';
@@ -83,7 +84,9 @@ export async function buildArchive(options: BuildArchiveOptions = {}): Promise<v
             ),
         ]);
 
-        await createTar({ file: archive.name, cwd: pathToTempDir }, fs.readdirSync(pathToTempDir));
+        const entries = await fs.readdir(pathToTempDir);
+
+        await pipeline(pack(pathToTempDir, { entries }), fs.createWriteStream(archive.name));
 
         console.timeEnd('Archive build time');
         console.time('Cleanup time');
