@@ -80,6 +80,19 @@ ARUI_SCRIPTS_CONFIG="{\"clientEntry\":{\"mobile\":\"./src/mobile\",\"desktop\":\
 #### devServerCors
 Включает добавление CORS заголовков в ответы dev-сервера. По умолчанию `false`.
 
+:warning: **Внимание**. Самих заголовков `devServerCors: true` недостаточно для кросс-доменной загрузки
+ресурсов модуля. `@rspack/dev-server` v2 по умолчанию использует `allowedHosts: 'auto'`: запросы
+с `Sec-Fetch-Mode: no-cors` и `Sec-Fetch-Site: cross-site` (так браузер загружает `<script src>`,
+в том числе `remoteEntry.js` модуля) он отклоняет с `403 Cross-Origin request blocked` **до** выдачи
+заголовков. Для локальной отладки модуля со стенда дополнительно разрешите хосты через оверрайд
+`devServer: (config) => ({ ...config, allowedHosts: 'all' })` в `arui-scripts.overrides.ts`.
+
+Заголовки добавляются через `headers` dev-сервера, поэтому `Access-Control-Allow-Origin` уходит как `*`.
+Если запросы должны нести куки (`withCredentials`), браузер такой ответ отклонит: `*` несовместим
+с кросс-доменными куками. В этом случае CORS-заголовки нужно проставлять в самом nodejs-сервере
+приложения (эхо `Origin` в `Access-Control-Allow-Origin` + `Access-Control-Allow-Credentials: true`),
+а не через `devServerCors`.
+
 #### useServerHMR
 Использовать ли HotModuleReplacement для сервера. По умолчанию `false`.
 

@@ -12,6 +12,13 @@ type CreateServerResourcesFetcherParams = {
      * (см. LOCAL_OVERRIDE_STORAGE_KEY). По-умолчанию false.
      */
     allowLocalOverride?: boolean;
+    /**
+     * Режим передачи кук в запросе ресурсов. По-умолчанию 'same-origin':
+     * на переопределённый адрес другого origin куки не уходят. Для локальной отладки
+     * модуля со стенда передавайте 'include' (куки при этом тоже должны быть
+     * кросс-доменными: SameSite=None; Secure).
+     */
+    credentials?: RequestCredentials;
 };
 
 /**
@@ -19,11 +26,13 @@ type CreateServerResourcesFetcherParams = {
  * @param baseUrl
  * @param headers
  * @param allowLocalOverride Флаг, включающий локальный оверрайд адреса модуля через localStorage
+ * @param credentials Режим передачи кук в запросе ресурсов
  */
 export function createServerStateModuleFetcher<GetResourcesParams = undefined>({
     baseUrl,
     headers = {},
     allowLocalOverride = false,
+    credentials = 'same-origin',
 }: CreateServerResourcesFetcherParams): ModuleResourcesGetter<GetResourcesParams, BaseModuleState> {
     return async function fetchServerResources(params, options) {
         const { relativePath, method } = getServerStateModuleFetcherParams();
@@ -35,6 +44,7 @@ export function createServerStateModuleFetcher<GetResourcesParams = undefined>({
 
         const response = await fetch(url, {
             method,
+            credentials,
             headers: {
                 'Content-Type': 'application/json',
                 ...headers,

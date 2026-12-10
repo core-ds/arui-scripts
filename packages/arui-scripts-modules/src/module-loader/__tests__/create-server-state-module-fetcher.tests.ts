@@ -66,6 +66,7 @@ describe('createServerStateModuleFetcher', () => {
 
         expect(mockFetch).toHaveBeenCalledWith('https://test.com/api/getModuleResources', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
                 'x-test': 'test',
@@ -139,6 +140,45 @@ describe('createServerStateModuleFetcher', () => {
         expect(mockFetch).toHaveBeenCalledWith(
             'https://test.com/api/getModuleResources',
             expect.any(Object),
+        );
+    });
+
+    it('sends cookies with same-origin credentials by default', async () => {
+        mockResponse({ json: {} });
+
+        const fetchServerResources = createServerStateModuleFetcher({
+            baseUrl: 'https://test.com/',
+        });
+
+        await fetchServerResources({
+            moduleId: 'test',
+            hostAppId: 'test',
+            params: undefined,
+        });
+
+        expect(mockFetch).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({ credentials: 'same-origin' }),
+        );
+    });
+
+    it('uses the credentials option when it is passed', async () => {
+        mockResponse({ json: {} });
+
+        const fetchServerResources = createServerStateModuleFetcher({
+            baseUrl: 'https://test.com/',
+            credentials: 'include',
+        });
+
+        await fetchServerResources({
+            moduleId: 'test',
+            hostAppId: 'test',
+            params: undefined,
+        });
+
+        expect(mockFetch).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({ credentials: 'include' }),
         );
     });
 
