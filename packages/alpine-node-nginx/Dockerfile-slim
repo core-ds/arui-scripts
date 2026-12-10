@@ -1,5 +1,5 @@
 ARG NODE_VERSION=latest
-ARG ALPINE_VERSION=3.23
+ARG ALPINE_VERSION=3.25
 ARG NODE_BASE_IMAGE=node
 
 # Based on https://github.com/fholzer/docker-nginx-brotli/blob/master/Dockerfile
