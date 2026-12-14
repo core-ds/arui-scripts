@@ -1,4 +1,5 @@
 import * as rspack from '@rspack/core';
+import { RspackManifestPlugin } from 'rspack-manifest-plugin';
 
 import { AttributeModuleCssPlugin } from '../plugins/attribute-module-css';
 import { postCssPrefix } from '../plugins/postcss-prefix-selector';
@@ -6,6 +7,7 @@ import { TurnOffSplitRemoteEntry } from '../plugins/turn-off-split-remote-entry'
 
 import { type CompatModuleConfig } from './app-configs/types';
 import { findLoader } from './util/find-loader';
+import { createFindPluginFunction } from './util/find-plugin';
 import { configs } from './app-configs';
 import { modulesCssManifest } from './modules-css-manifest';
 
@@ -16,6 +18,10 @@ export function haveExposedDefaultModules() {
 export const MODULES_ENTRY_NAME = 'remoteEntry.js';
 export const MODULES_SEPARATE_BUILD_NAME = 'wmf';
 
+// ищет схему URL в начале строки, например https:
+const urlSchemePattern = /^[a-z][a-z\d+.-]*:/i;
+const findClientPlugin = createFindPluginFunction<'client'>();
+
 function getModuleFederationContainerName() {
     return configs.modules?.name || configs.normalizedName;
 }
@@ -25,6 +31,51 @@ function getSeparateBuildRuntimeName() {
         /\W/g,
         '_',
     )}_${MODULES_SEPARATE_BUILD_NAME}`;
+}
+
+function preserveManifestPublicPath(config: rspack.Configuration, publicPath: string) {
+    const [manifestPlugin] = findClientPlugin(config, 'WebpackManifestPlugin');
+
+    if (!manifestPlugin) {
+        return;
+    }
+
+    const apply = manifestPlugin.apply.bind(manifestPlugin);
+
+    manifestPlugin.apply = (compiler) => {
+        const { options } = manifestPlugin;
+
+        // при auto плагин убирает префикс, проверяем итоговые значения после overrides
+        if (compiler.options.output.publicPath === 'auto' && options.publicPath === null) {
+            new RspackManifestPlugin({ ...options, publicPath }).apply(compiler);
+        } else {
+            apply(compiler);
+        }
+    };
+}
+
+function patchModulesPublicPath(config: rspack.Configuration) {
+    const { output } = config;
+
+    if (!output) {
+        return;
+    }
+
+    const { publicPath, assetsPath } = configs;
+    const hasExposes = haveExposedDefaultModules();
+    const isDefaultPublicPath = publicPath === `${assetsPath}/`;
+    const isRelativePublicPath = !publicPath.startsWith('/') && !urlSchemePattern.test(publicPath);
+    // воркер вычисляет относительные пути к чанкам от url своего скрипта
+    const useAutoForWorkers = !hasExposes && isDefaultPublicPath && isRelativePublicPath;
+
+    // для exposes auto определяет базовый url чанков по адресу remoteEntry.js
+    const useAutoPublicPath = Boolean(hasExposes) || useAutoForWorkers;
+
+    output.publicPath = useAutoPublicPath ? 'auto' : publicPath;
+
+    if (useAutoForWorkers) {
+        preserveManifestPublicPath(config, publicPath);
+    }
 }
 
 export function patchMainRspackConfigForModules(
@@ -65,9 +116,7 @@ export function patchMainRspackConfigForModules(
         addCssPrefix(rspackConf, cssPrefix);
     }
 
-    rspackConf.output.publicPath = haveExposedDefaultModules()
-        ? 'auto' // Для того чтобы модули могли подключаться из разных мест, нам необходимо использовать auto. Для корректной работы в IE надо подключaть https://github.com/amiller-gh/currentScript-polyfill
-        : configs.publicPath;
+    patchModulesPublicPath(rspackConf);
 
     if (mode === 'provider') {
         const uniqueName = getSeparateBuildRuntimeName();
@@ -193,7 +242,7 @@ export function patchRspackConfigForCompat(
     // иначе несколько модулей из одного приложения будут конфликтовать между собой
     const uniqueName = module.name;
 
-    // Для того чтобы модули могли подключаться из разных мест, нам необходимо использовать publicPath = auto. Для корректной работы в IE надо подключaть https://github.com/amiller-gh/currentScript-polyfill
+    // Для того чтобы модули могли подключаться из разных мест, нам необходимо использовать publicPath = auto.
     rspackConf.output = { ...rspackConf.output, publicPath: 'auto', uniqueName };
 
     const cssPrefix = getCssPrefixForModule(module);

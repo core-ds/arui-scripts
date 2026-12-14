@@ -60,6 +60,7 @@ type PluginsListClient = {
         };
     };
     WebpackManifestPlugin: {
+        apply: InstanceType<typeof RspackManifestPlugin>['apply'];
         options: ConstructorParameters<typeof RspackManifestPlugin>[number];
     };
     CompressionPlugin: {
