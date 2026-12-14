@@ -46,6 +46,16 @@ describe('renderTemplates', () => {
         expect(templates.nginxBaseConf).toContain('worker_connections      19000;');
     });
 
+    it('should render base nginx conf with worker processes set to auto', () => {
+        const config = resolveArtifactsConfig({
+            ...baseOptions,
+            nginx: { baseConf: { workerProcesses: 'auto' } },
+        });
+        const templates = renderTemplates({ config });
+
+        expect(templates.nginxBaseConf).toContain('worker_processes            auto;');
+    });
+
     it('should render nginx server block with the nginx port and root path', () => {
         const config = resolveArtifactsConfig({
             ...baseOptions,
