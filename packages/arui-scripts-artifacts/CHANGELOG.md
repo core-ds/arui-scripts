@@ -1,5 +1,11 @@
 # @alfalab/arui-scripts-artifacts
 
+## 1.1.0
+
+### Minor Changes
+
+-   [#682](https://github.com/core-ds/arui-scripts/pull/682) [`14a3969d`](https://github.com/core-ds/arui-scripts/commit/14a3969dea7f182d02dc4f188fff0803f70fe970) Thanks [@Burzachil](https://github.com/Burzachil)! - `nginx.baseConf.workerProcesses` принимает `'auto'` помимо числа
+
 ## 1.0.6
 
 ### Patch Changes
