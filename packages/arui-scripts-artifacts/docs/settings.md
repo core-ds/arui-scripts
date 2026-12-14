@@ -184,6 +184,8 @@ docker: { buildArgs: { COMMIT_SHA: process.env.COMMIT_SHA ?? '' } }
 nginx: { baseConf: { workerProcesses: 4 } }
 ```
 
+`workerProcesses` принимает число или `'auto'` (по числу доступных ядер). В базовом образе стоит `2`.
+
 ## archive
 
 Настройки tar-архива. Не используются при `artifact: 'docker'`.

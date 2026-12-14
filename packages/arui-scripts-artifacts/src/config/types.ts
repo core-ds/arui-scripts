@@ -53,7 +53,7 @@ export type DockerOptions = {
 
 /** Настройки базового nginx-конфига (http-блок, `/etc/nginx/nginx.conf`). */
 export type NginxBaseConfOptions = {
-    workerProcesses?: number;
+    workerProcesses?: number | 'auto';
     workerRlimitNoFile?: number;
     workerConnections?: number;
     eventsUse?: string;
