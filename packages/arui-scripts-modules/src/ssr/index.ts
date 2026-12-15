@@ -3,6 +3,7 @@ export {
     type CreateSsrMounterOptions,
     type SsrModuleComponentProps,
 } from './create-ssr-mounter';
+export { createTypedSsrMounter } from './create-typed-ssr-mounter';
 export {
     createDefaultFetchStyleContent,
     type FetchStyleContent,

@@ -1,3 +1,5 @@
+import path from 'path';
+
 import { type Configuration, type MultiStats, type Stats } from '@rspack/core';
 import chalk from 'chalk';
 
@@ -6,6 +8,11 @@ import { rspackClientConfig } from '../../configs/rspack.client.prod';
 import { BuildSizeBudgetError, checkBuildSizeBudgets } from '../util/build-size-budgets';
 import { printAssetsSizes } from '../util/client-assets-sizes';
 import { loadBrowserslist } from '../util/load-browserslist';
+import {
+    buildModuleContracts,
+    checkModuleContractsOutput,
+} from '../util/module-contracts/build-module-contracts';
+import { collectModuleEntries } from '../util/module-contracts/collect-module-entries';
 import { printBuildError } from '../util/print-build-error';
 import { enableRsdoctor, writeRsdoctorSnapshot } from '../util/rsdoctor-snapshot';
 
@@ -35,14 +42,35 @@ async function printOutputSizes(webpackConfig: Configuration, stats: Stats) {
     await checkBuildSizeBudgets(stats, configs.buildSizeBudgets, name);
 }
 
+function exitWithError(title: string, error: unknown): never {
+    console.log(chalk.red(`${title}\n`));
+    printBuildError(error as Error);
+    process.exit(1);
+}
+
 async function main() {
+    const moduleEntries = configs.modules?.types
+        ? collectModuleEntries(
+              configs.modules.name || configs.normalizedName,
+              Object.keys(configs.modules.exposes ?? {}),
+          )
+        : undefined;
+
+    const withContracts = (compiler: Configuration): Configuration =>
+        moduleEntries
+            ? { ...compiler, plugins: [...(compiler.plugins ?? []), moduleEntries.plugin] }
+            : compiler;
+    const buildConfig = Array.isArray(rspackClientConfig)
+        ? rspackClientConfig.map(withContracts)
+        : withContracts(rspackClientConfig);
+
     try {
         const snapshot = await enableRsdoctor(
-            rspackClientConfig,
+            buildConfig,
             process.env.ARUI_SCRIPTS_RSDOCTOR_OUTPUT,
             configs.appSrc,
         );
-        const { stats, warnings } = await build(rspackClientConfig);
+        const { stats, warnings } = await build(buildConfig);
 
         if (warnings.length) {
             console.log(chalk.yellow('Client compiled with warnings.\n'));
@@ -72,14 +100,31 @@ async function main() {
         if (snapshot) {
             await writeRsdoctorSnapshot(snapshot);
         }
+
+        if (moduleEntries) {
+            const compilations = Array.isArray(rspackClientConfig)
+                ? (stats as MultiStats).stats
+                : [stats as Stats];
+            const outputs = compilations.flatMap(({ compilation }) => {
+                const output = compilation.outputOptions.path || configs.clientOutputPath;
+
+                return compilation.getAssets().map(({ name }) => path.resolve(output, name));
+            });
+
+            checkModuleContractsOutput(configs, outputs);
+        }
     } catch (err) {
         if (err instanceof BuildSizeBudgetError) {
             process.exit(1);
         }
 
-        console.log(chalk.red('Failed to compile client.\n'));
-        printBuildError(err as Error);
-        process.exit(1);
+        exitWithError('Failed to compile client.', err);
+    }
+
+    try {
+        if (moduleEntries) buildModuleContracts(configs, moduleEntries.getEntries());
+    } catch (err) {
+        exitWithError('Failed to generate module contracts.', err);
     }
 }
 
