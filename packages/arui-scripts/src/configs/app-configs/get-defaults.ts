@@ -92,6 +92,7 @@ export function getDefaultAppConfig(): AppConfigs {
         },
 
         // CSS
+        cssMinifier: 'cssnano',
         componentsTheme: null,
         keepCssVars: false,
 
