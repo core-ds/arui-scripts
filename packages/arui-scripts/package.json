@@ -128,7 +128,7 @@
         "ts-checker-rspack-plugin": "^1.6.1",
         "ts-jest": "29.1.0",
         "ts-loader": "9.4.4",
-        "vite": "^8.3.3",
+        "vite": "^8.3.7",
         "vite-tsconfig-paths": "^6.1.1",
         "vitest": "^5.0.2",
         "webpack-bundle-analyzer": "4.10.2",
