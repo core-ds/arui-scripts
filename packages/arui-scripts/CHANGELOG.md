@@ -1,5 +1,14 @@
 # arui-scripts
 
+## 26.0.6
+
+### Patch Changes
+
+-   [#686](https://github.com/core-ds/arui-scripts/pull/686) [`86e74c84`](https://github.com/core-ds/arui-scripts/commit/86e74c844cb5eddc6ad349db8f0c7813555ed4cb) Thanks [@dmitrbrvsk](https://github.com/dmitrbrvsk)! - Обновлена зависимость tar до 8.0.2 для устранения уязвимостей, включая CVE-2026-140235
+
+-   Updated dependencies [[`86e74c84`](https://github.com/core-ds/arui-scripts/commit/86e74c844cb5eddc6ad349db8f0c7813555ed4cb)]:
+    -   @alfalab/arui-scripts-artifacts@2.0.0
+
 ## 26.0.5
 
 ### Patch Changes
