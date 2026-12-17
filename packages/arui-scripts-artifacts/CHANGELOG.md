@@ -1,5 +1,12 @@
 # @alfalab/arui-scripts-artifacts
 
+## 2.0.0
+
+### Major Changes
+
+-   [#686](https://github.com/core-ds/arui-scripts/pull/686) [`86e74c84`](https://github.com/core-ds/arui-scripts/commit/86e74c844cb5eddc6ad349db8f0c7813555ed4cb) Thanks [@dmitrbrvsk](https://github.com/dmitrbrvsk)! - Обновлена зависимость tar до 8.0.2 для устранения уязвимостей, включая CVE-2026-140235.
+    tar@8.0.0 требует Node.js 22 или выше, поэтому пакет больше не поддерживает Node.js 20.
+
 ## 1.1.0
 
 ### Minor Changes
