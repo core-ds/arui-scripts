@@ -26,11 +26,11 @@ jobs:
         versions: [
           { node: '22.24.0', alpine: '3.25', image: node, dockerfile: Dockerfile, tag: '22.24.0' },
           { node: '24.24.0', alpine: '3.25', image: node, dockerfile: Dockerfile, tag: '24.24.0' },
-          { node: '26.15.0', alpine: '3.25', image: node, dockerfile: Dockerfile, tag: '26.15.0' },
+          { node: '26.15.1', alpine: '3.25', image: node, dockerfile: Dockerfile, tag: '26.15.1' },
 
           { node: '22.24.0', alpine: '3.25', image: node, dockerfile: Dockerfile-slim, tag: '22.24.0-slim' },
           { node: '24.24.0', alpine: '3.25', image: node, dockerfile: Dockerfile-slim, tag: '24.24.0-slim' },
-          { node: '26.15.0', alpine: '3.25', image: node, dockerfile: Dockerfile-slim, tag: '26.15.0-slim' },
+          { node: '26.15.1', alpine: '3.25', image: node, dockerfile: Dockerfile-slim, tag: '26.15.1-slim' },
         ]
     runs-on: ubuntu-latest
     steps:
