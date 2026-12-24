@@ -37,6 +37,7 @@ alpine-node-nginx
 ### Образ без nodejs
 
 `Dockerfile-nginx-slim` - аналогичный образу `Dockerfile-slim`, но без nodejs.
+Подходит для проектов в режиме `clientOnly`, [пример подключения](../arui-scripts/docs/client-only.md#базовый-образ-без-nodejs).
 
 ### Локальная сборка контейнера
 Если вы хотите собрать локально, выполните

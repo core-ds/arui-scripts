@@ -10,6 +10,24 @@
 docker-контейнер, формируемый командой [arui-scripts docker-build](./commands.md#docker-build) будет содержать
 только собранные файлы. node_modules, все что лежит в вашем `src` и других папках проекта будет игнорироваться.
 
+### Базовый образ без nodejs
+Для `docker-build` можно использовать базовый образ, в котором есть только nginx — он заметно меньше образа с nodejs.
+Укажите его явно в `arui-scripts.config.ts`:
+
+```ts
+import type { PackageSettings } from 'arui-scripts';
+
+const settings: PackageSettings = {
+    clientOnly: true,
+    baseDockerImage: 'alfabankui/arui-scripts:nginx-<версия>-slim',
+};
+
+export default settings;
+```
+
+Актуальный тег есть в [списке версий образа](../../alpine-node-nginx/README.md#список-доступных-версий-образа).
+Образ не подойдет для `docker-build:compiled` и для собственного `start.sh`, который запускает nodejs.
+
 ### Работа с конфигурацией
 Поскольку в client-only режиме нет никакого сервера - возникает вопрос как получать хоть какую то конфигурацию, которая
 будет различаться для разных сред.
