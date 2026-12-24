@@ -119,6 +119,9 @@ const getModuleResources = createServerStateModuleFetcher({
 });
 ```
 
+Если модуль ожидает своё серверное состояние, передайте его тип вторым параметром:
+`createServerStateModuleFetcher<GetResourcesParams, ModuleState>`. Первый параметр описывает `loaderParams`, по умолчанию `undefined`.
+
 ### `getServerStateModuleFetcherParams`
 Функция, которая возвращает параметры для запроса серверных модулей.
 
@@ -597,3 +600,13 @@ Boundary автоматически не перехватывает. Для их
 Очистка React root откладывается до микрозадачи, чтобы хост мог вызывать unmount во
 время собственного commit. Повторный запуск в том же контейнере до этой очистки
 сохраняет root, но создаёт новое дерево приложения с новым состоянием.
+
+## Типы контрактов модулей
+
+Включите `modules.types` в конфиге микрофронта, чтобы `arui-scripts` создал пакет с картой `ModuleContracts`.
+Используйте ее с `createTypedModuleLoader<ModuleContracts>()`: идентификатор модуля определяет тип его экспорта,
+а хуки проверяют переданные параметры. Для SSR-модулей есть `createTypedSsrMounter<ModuleContracts>()` из `@alfalab/scripts-modules/ssr`:
+он принимает только монтируемые модули и выводит тип `runParams` из контракта.
+`ModuleRunParams<T>` и `ModuleServerState<T>` позволяют получить отдельные типы из контракта модуля или фабрики.
+
+Пример настройки, публикации и подключения: [генерация пакета контрактов](../arui-scripts/docs/modules.md#генерация-пакета-контрактов).

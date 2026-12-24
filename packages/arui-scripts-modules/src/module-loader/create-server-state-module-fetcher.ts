@@ -20,11 +20,14 @@ type CreateServerResourcesFetcherParams = {
  * @param headers
  * @param allowLocalOverride Флаг, включающий локальный оверрайд адреса модуля через localStorage
  */
-export function createServerStateModuleFetcher<GetResourcesParams = undefined>({
+export function createServerStateModuleFetcher<
+    GetResourcesParams = undefined,
+    ModuleState extends BaseModuleState = BaseModuleState,
+>({
     baseUrl,
     headers = {},
     allowLocalOverride = false,
-}: CreateServerResourcesFetcherParams): ModuleResourcesGetter<GetResourcesParams, BaseModuleState> {
+}: CreateServerResourcesFetcherParams): ModuleResourcesGetter<GetResourcesParams, ModuleState> {
     return async function fetchServerResources(params, options) {
         const { relativePath, method } = getServerStateModuleFetcherParams();
         const overrideBaseUrl = allowLocalOverride

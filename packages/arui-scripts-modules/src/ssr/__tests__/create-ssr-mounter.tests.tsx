@@ -5,6 +5,8 @@ import { hydrateRoot } from 'react-dom/client';
 import { type renderToPipeableStream as RenderToPipeableStream } from 'react-dom/server';
 import { act, waitFor } from '@testing-library/react';
 
+import { type ModuleLoaderHookWithModule } from '../../module-loader/create-module-loader';
+import { type MountableModule } from '../../module-loader/module-types';
 import { type ModuleResources } from '../../module-loader/types';
 import { createSsrMounter } from '../create-ssr-mounter';
 import { ModuleSsrRequestProvider } from '../request-context';
@@ -567,3 +569,19 @@ function renderToStaticClient(element: React.ReactElement) {
 
     return renderToStaticMarkup(element);
 }
+
+it('выводит тип runParams из хуков загрузчика', () => {
+    const onAfterModuleMount: ModuleLoaderHookWithModule<MountableModule<RunParams>> = jest.fn();
+
+    const { ModuleComponent } = createSsrMounter({
+        moduleId: MODULE_ID,
+        hostAppId: 'host',
+        getModuleResources: async () => buildResources(),
+        hooks: { onAfterModuleMount },
+    });
+
+    // @ts-expect-error — TypeScript требует name из RunParams
+    const invalid: React.ComponentProps<typeof ModuleComponent>['runParams'] = {};
+
+    expect(invalid).toEqual({});
+});
