@@ -85,10 +85,13 @@ export type ModuleResources<ModuleState extends BaseModuleState = BaseModuleStat
     html?: string;
 };
 
-export type LoaderResult<ModuleExportType> = {
+export type LoaderResult<
+    ModuleExportType,
+    ModuleState extends BaseModuleState = BaseModuleState,
+> = {
     unmount: () => void;
     module: ModuleExportType;
-    moduleResources: ModuleResources;
+    moduleResources: ModuleResources<ModuleState>;
 };
 
 // Для того чтобы пользователям не приходилось передавать undefined если их загрузчик не принимает параметры
@@ -119,9 +122,13 @@ export type LoaderParams<GetResourcesParams> = {
  * Может принимать дополнительные параметры, которые будут переданы в функцию получения ресурсов модуля.
  * Возвращает промис, содержащий сам модуль и функцию, которая удаляет ресурсы модуля со страницы.
  */
-export type Loader<GetResourcesParams, ModuleExportType = unknown> = (
+export type Loader<
+    GetResourcesParams,
+    ModuleExportType = unknown,
+    ModuleState extends BaseModuleState = BaseModuleState,
+> = (
     params?: LoaderParams<GetResourcesParams>,
-) => Promise<LoaderResult<ModuleExportType>>;
+) => Promise<LoaderResult<ModuleExportType, ModuleState>>;
 
 // Описание типов модулей
 

@@ -1,3 +1,5 @@
+import { type MountableModule } from './module-types';
+
 // модуль может быть экспортирован напрямую или через default
 export type ModuleExports<Module> =
     | (Module & { default?: Module | null | undefined })
@@ -24,12 +26,9 @@ type FactoryFunction<Module> = Module extends Callable
     ? Factory
     : never;
 
-// у mount пропускаем первый аргумент (DOM-элемент), а у фабрики берем аргументы как есть
-type ModuleArguments<Module> = Module extends {
-    mount: infer Mount extends Callable;
-    unmount: Callable;
-}
-    ? [Parameters<Mount>[1], Parameters<Mount>[2]]
+// У фабрики тоже могут быть mount и unmount. Только у DOM-модуля пропускаем targetNode.
+type ModuleArguments<Module> = Module extends MountableModule<never, never>
+    ? [Parameters<Module['mount']>[1], Parameters<Module['mount']>[2]]
     : Parameters<FactoryFunction<Module>>;
 
 // тип параметров запуска модуля или фабрики

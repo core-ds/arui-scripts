@@ -54,21 +54,23 @@ describe('executeModuleFactory', () => {
         expect(result).toBe('result');
     });
 
-    it('should work when module has a mount field', async () => {
+    it('передаёт параметры и состояние в mount фабрики с методом unmount', async () => {
         const mockModule = {
-            factory: jest.fn().mockResolvedValue('result'),
+            mount: jest.fn().mockResolvedValue('result'),
+            unmount: jest.fn(),
         };
 
         const result = await executeModuleFactory(
-            mockModule as unknown as FactoryModule<unknown, unknown>,
+            mockModule,
             { baseUrl: 'example.com', hostAppId: 'app' },
             'runParams',
         );
 
-        expect(mockModule.factory).toHaveBeenCalledWith('runParams', {
+        expect(mockModule.mount).toHaveBeenCalledWith('runParams', {
             baseUrl: 'example.com',
             hostAppId: 'app',
         });
+        expect(mockModule.unmount).not.toHaveBeenCalled();
         expect(result).toBe('result');
     });
 

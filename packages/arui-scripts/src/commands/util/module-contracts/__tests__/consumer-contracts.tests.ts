@@ -12,6 +12,7 @@ it('types typed mounters and factories according to the exports they execute', a
             Mounter: './src/mounter',
             DefaultMounter: './src/default-mounter',
             StatefulMounter: './src/stateful-mounter',
+            BalanceFactory: './src/balance-factory',
             BadMounter: './src/bad-mounter',
             BadFactory: './src/bad-factory',
             Named: './src/named',
@@ -69,6 +70,19 @@ it('types typed mounters and factories according to the exports they execute', a
     );
 
     project.write(
+        'src/balance-factory.ts',
+        `
+            import type { BaseModuleState } from '@alfalab/scripts-modules';
+            export default {
+                mount(params: { currency: string }, state: BaseModuleState & { balance: number }) {
+                    return { currency: params.currency, balance: state.balance };
+                },
+                unmount() {},
+            };
+        `,
+    );
+
+    project.write(
         'src/bad-mounter.ts',
         "export default '1.0'; export function mount() {} export function unmount() {}",
     );
@@ -91,7 +105,7 @@ it('types typed mounters and factories according to the exports they execute', a
             import type { ModuleContracts } from '@fixture/contracts';
             import {
                 createTypedModuleLoader, createModuleFetcher, createServerStateModuleFetcher, createEmbeddedModuleFetcher,
-                useModuleFactory, useModuleMounter,
+                executeModuleFactory, useModuleFactory, useModuleLoader, useModuleMounter,
                 type ModuleRunParams, type ModuleServerState,
             } from '@alfalab/scripts-modules';
             import { createTypedSsrMounter } from '@alfalab/scripts-modules/ssr';
@@ -114,7 +128,30 @@ it('types typed mounters and factories according to the exports they execute', a
             const namedLoader = load({ ...options, moduleId: 'NullDefault' });
             const fallbackResult: number | undefined = useModuleFactory({ loader: namedLoader, runParams: fallback }).module;
 
+            const balanceParams: ModuleRunParams<ModuleContracts['BalanceFactory']> = { currency: 'USD' };
+            // @ts-expect-error Код валюты в параметрах запуска должен быть строкой.
+            const wrongParams: ModuleRunParams<ModuleContracts['BalanceFactory']> = { currency: 42 };
+            const balanceFetcher = createServerStateModuleFetcher<
+                undefined, ModuleServerState<ModuleContracts['BalanceFactory']>
+            >({ baseUrl: '/provider' });
+            // @ts-expect-error В манифесте нет обязательного поля balance.
+            load({ ...options, moduleId: 'BalanceFactory' });
+            const balanceLoader = load<'BalanceFactory'>({
+                ...options, moduleId: 'BalanceFactory', getModuleResources: balanceFetcher,
+            });
+            const { module: factory, moduleResources } = await balanceLoader();
+            const account = await executeModuleFactory(factory, moduleResources.moduleState, balanceParams);
+            const currency: string = account.currency;
+            // @ts-expect-error У результата фабрики нет такого поля.
+            account.unknownField;
+            const { resources } = useModuleLoader({ loader: balanceLoader });
+            const balance: number | undefined = resources?.moduleState.balance;
+            // @ts-expect-error Хук сохраняет тип серверного состояния.
+            resources?.moduleState.unknownField;
+
             const createSsrMounter = createTypedSsrMounter<ModuleContracts>();
+            // @ts-expect-error У фабрики есть unmount, но она не монтируется в DOM.
+            createSsrMounter({ ...options, moduleId: 'BalanceFactory', getModuleResources: balanceFetcher });
             const { ModuleComponent } = createSsrMounter({ ...options, moduleId: 'Mounter' });
             type SsrProps = Parameters<typeof ModuleComponent>[0];
             const ssrProps: SsrProps = { runParams: { width: 100 } };
@@ -152,6 +189,15 @@ it('types typed mounters and factories according to the exports they execute', a
             const serverStateFetcher = createServerStateModuleFetcher<
                 undefined, ModuleServerState<ModuleContracts['StatefulMounter']>
             >({ baseUrl: '/provider' });
+            const byBalance = load({ ...options, moduleId: 'Widget', getModuleResources: balanceFetcher });
+            const byCredit = load({ ...options, moduleId: 'Widget', getModuleResources: serverStateFetcher });
+            const widgetLoader = Math.random() > 0.5 ? byBalance : byCredit;
+            const widget = useModuleLoader({ loader: widgetLoader });
+            const widgetExport: ModuleContracts['Widget'] | undefined = widget.module;
+            // @ts-expect-error Только один из загрузчиков возвращает balance.
+            widget.resources?.moduleState.balance;
+            // @ts-expect-error Ни один из загрузчиков не принимает параметры.
+            useModuleLoader({ loader: widgetLoader, loaderParams: { id: 1 } });
             load({ ...options, moduleId: 'StatefulMounter', getModuleResources: serverStateFetcher });
             createSsrMounter({ ...options, moduleId: 'StatefulMounter', getModuleResources: serverStateFetcher });
             const embeddedFetcher = createEmbeddedModuleFetcher({ fallback: serverStateFetcher });
