@@ -6,7 +6,7 @@ on:
       prefix:
         description: 'Custom prefix for snapshot version'
         required: true
-        default: 'next'
+        default: 'beta'
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
         run: node .github/scripts/capture-snapshot-versions.cjs ${{ github.event.inputs.prefix }}
 
       - name: Publish snapshot release
-        run: yarn workspaces foreach --all --no-private npm publish --tolerate-republish --access public --tag next
+        run: yarn workspaces foreach --all --no-private npm publish --tolerate-republish --access public --tag ${{ github.event.inputs.prefix }}
         env:
           YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
