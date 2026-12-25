@@ -4,6 +4,7 @@ import { type Configuration, type MultiStats, type Stats } from '@rspack/core';
 import chalk from 'chalk';
 
 import { configs } from '../../configs/app-configs';
+import { validateModuleTypes } from '../../configs/app-configs/validate-module-types';
 import { rspackClientConfig } from '../../configs/rspack.client.prod';
 import { BuildSizeBudgetError, checkBuildSizeBudgets } from '../util/build-size-budgets';
 import { printAssetsSizes } from '../util/client-assets-sizes';
@@ -49,11 +50,9 @@ function exitWithError(title: string, error: unknown): never {
 }
 
 async function main() {
-    const moduleEntries = configs.modules?.types
-        ? collectModuleEntries(
-              configs.modules.name || configs.normalizedName,
-              configs.modules.exposes ?? {},
-          )
+    const contracts = validateModuleTypes(configs);
+    const moduleEntries = contracts
+        ? collectModuleEntries(contracts.containerName, contracts.exposes, contracts.compatEntries)
         : undefined;
 
     const withContracts = (compiler: Configuration): Configuration =>

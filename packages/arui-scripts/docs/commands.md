@@ -35,7 +35,7 @@ arui-scripts start:prod
 
 Если заданы [buildSizeBudgets](settings.md#buildsizebudgets), после клиентской сборки проверяются лимиты начального JS и CSS. Превышение останавливает сборку с ненулевым кодом.
 
-Если задан `modules.types`, команда также готовит npm пакет с типами в `<buildPath>/module-contracts`.
+Если включить `modules.types` или `compatModules.types`, команда также готовит npm-пакет с типами в `<buildPath>/module-contracts`.
 Подробнее в разделе [генерация пакета контрактов](modules.md#генерация-пакета-контрактов).
 
 **Как запустить?**

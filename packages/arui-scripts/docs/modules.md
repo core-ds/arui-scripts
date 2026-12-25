@@ -275,6 +275,46 @@ export type ModuleContracts = {
 Переопределить ее можно через `modules.types.version`. Сборка проверяет формат semver.
 Чтобы отключить генерацию, например включенную в пресете, задайте `modules.types: false`.
 
+### Контракты compat-модулей
+
+Хост загружает compat-модуль из `window` по его идентификатору. Экспортируйте через `default` то же значение, которое регистрируете в `window`.
+
+```ts
+// ./src/modules/balance/index.ts
+const balance = (params: { amount: number }) => params.amount;
+
+Object.assign(window, { Balance: balance });
+export default balance;
+```
+
+Включите `compatModules.types` и отметьте нужные точки входа. Приложение может использовать только `compatModules`.
+
+```ts
+// ./arui-scripts.config.ts
+import type { PackageSettings } from 'arui-scripts';
+
+const config: PackageSettings = {
+    compatModules: {
+        types: { packageName: '@namespace/balance-contracts' },
+        exposes: {
+            Balance: { entry: './src/modules/balance/index', contract: 'default' },
+            Legacy: { entry: './src/modules/legacy/index' },
+        },
+    },
+};
+
+export default config;
+```
+
+В этом примере `ModuleContracts['Balance']` описывает саму функцию. Хост вызывает её напрямую. `Legacy` продолжит собираться без контракта.
+В стандартной конфигурации используйте для точки входа `.ts` или `.tsx`. Для `.mts` и `.cts` настройте Rspack так, чтобы он собирал исполняемый JavaScript. Если сборщик обрабатывает точку входа как ресурс, генерация завершится ошибкой.
+Сборка проверяет наличие и тип `default`. Автор модуля отвечает за то, чтобы экспорт совпадал со значением в `window`. Загрузчик считает модуль недоступным при любом ложном значении, в том числе `false`, `0` и пустой строке.
+
+Если включены обе настройки, укажите в `modules.types` и `compatModules.types` одинаковые имя и версию пакета. В одну карту войдут все `modules.exposes` и выбранные compat-модули. Их идентификаторы должны различаться.
+Для compat-модуля с контрактом нельзя использовать ключ манифеста `__metadata__` или имя контейнера, через который приложение предоставляет модули Module Federation. Контейнер и compat-модуль регистрируются в `window`.
+Ключи `<moduleId>` и `vendor-<moduleId>` в манифесте должны быть свободны от других модулей и чанков приложения. Например, строковая настройка `clientEntry` занимает ключ `main`. Если уже есть модуль `Balance`, загрузчик ищет `vendor-Balance` в его зависимостях даже без отдельного vendor-чанка. Выберите для нового модуля другой идентификатор.
+Чтобы исключить отдельный модуль из пресета, задайте ему `contract: false`. Если выбранных модулей больше нет, отключите генерацию для всей группы через `compatModules.types: false`.
+
 ### В хосте
 
 Установите пакет как `devDependency` и добавьте недостающие зависимости из его `peerDependencies`.
@@ -387,8 +427,8 @@ export const SomeWidget = () => (
 
 Микрофронт:
 
-- Для генерации нужен TypeScript от 5.3 до 6.x. TypeScript 7 не даёт JS Compiler API, и `build` с `modules.types` на нём завершается ошибкой.
-- Точки входа модулей должны быть написаны на TypeScript. Compat-модули и project references не поддерживаются.
+- Для генерации нужен TypeScript от 5.3 до 6.x. TypeScript 7 не даёт JS Compiler API, и `build` с включённой генерацией на нём завершается ошибкой.
+- Точки входа модулей с контрактами должны быть написаны на TypeScript. Project references не поддерживаются.
 - В публичных типах используйте оригинальные имена npm-пакетов. Импорты должны разрешаться в те же декларации без специальных условий из конфига микрофронта.
 - Реализация модуля может импортировать файлы вне каталога проекта (например, соседний пакет монорепы через `paths`), но публичные типы модуля на них ссылаться не должны.
 - Генератор проверяет типы всех файлов из `tsconfig.json`, как и production-сборка.
@@ -1221,6 +1261,10 @@ type SharedConfig = {
 ### CompatModules
 ```ts
 type CompatModules = {
+    types?: false | { // генерация контрактов для выбранных точек входа, по умолчанию выключена
+        packageName: string;
+        version?: string; // по умолчанию берётся из package.json приложения
+    };
     shared?: { // библиотеки, которые будут доступны compat модулям при подключении в этом приложении
         [libraryName: string]: string; // libraryName - имя библиотеки, которое вы указали в package.json, value - название глобальной переменной, в которой будет доступна библиотека
     };
@@ -1231,6 +1275,7 @@ type CompatModules = {
 
 type CompatModuleConfig = {
     entry: string; // путь до точки входа модуля
+    contract?: false | 'default'; // включить тип default-экспорта, зарегистрированного в window
     externals?: Record<string, string>; // список библиотек, которые модуль будет пытаться получить из приложения, в которое он будет встроен. Аналогично CompatModules.shared
     cssPrefix?: false | string; // опционально, префикс для css-классов модуля. По-умолчанию будет использовано имя модуля
 };

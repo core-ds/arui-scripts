@@ -24,4 +24,4 @@ npx create-arui-scripts-app my-app
 
 При production-сборке можно включить [проверку размера начального JS и CSS](settings.md#buildsizebudgets). Лимиты задаются через `buildSizeBudgets`; их превышение завершает сборку с ненулевым кодом.
 
-При `modules.types` команда `build` готовит npm-пакет деклараций микрофронта в `<buildPath>/module-contracts`. См. [генерацию пакета контрактов](modules.md#генерация-пакета-контрактов).
+При включении `modules.types` или `compatModules.types` команда `build` готовит [пакет деклараций микрофронта](modules.md#генерация-пакета-контрактов) в `<buildPath>/module-contracts`.

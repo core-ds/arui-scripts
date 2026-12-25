@@ -285,17 +285,16 @@ export function generateModuleDeclarations(
         external.references.set('index.d.ts', globalResolutions);
     }
 
-    files.set(
-        'index.d.ts',
-        `${references}export type ModuleContracts = {\n${Object.entries(entries)
-            .map(
-                ([id, filename]) =>
-                    `    ${JSON.stringify(id)}: typeof import(${JSON.stringify(
-                        importPath('index.d.ts', filename),
-                    )});`,
-            )
-            .join('\n')}\n};\n`,
-    );
+    const contracts = Object.entries(entries).map(([id, filename]) => {
+        const specifier = JSON.stringify(importPath('index.d.ts', filename));
+        const member = settings.compatEntries?.has(id) ? '.default' : '';
+
+        return `    ${JSON.stringify(id)}: typeof import(${specifier})${member};`;
+    });
+
+    const index = `export type ModuleContracts = {\n${contracts.join('\n')}\n};\n`;
+
+    files.set('index.d.ts', references + index);
 
     return { files, peerDependencies, external };
 }

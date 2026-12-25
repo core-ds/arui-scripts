@@ -8,9 +8,64 @@ export type DeclarationProgramOptions = {
     ts: typeof TypeScript;
     cwd: string;
     tsconfig: string;
-    /** Исходники модулей, которые Rspack включил в контейнер, по их идентификаторам. */
+    /** Точки входа, найденные Rspack при сборке модулей. */
     entries: ReadonlyMap<string, string>;
+    compatEntries?: ReadonlyMap<string, string>;
 };
+
+function checkCompatExport(
+    ts: typeof TypeScript,
+    program: TypeScript.Program,
+    id: string,
+    filename?: string,
+) {
+    const source = filename && program.getSourceFile(filename);
+
+    if (!source) {
+        throw new Error(`compatModules.types: не найдена точка входа для ${id}.`);
+    }
+
+    const checker = program.getTypeChecker();
+    const symbol = checker.getSymbolAtLocation(source);
+    // Учитываем только значения. В getExportsOfModule попадают и type-only реэкспорты.
+    const value =
+        symbol && checker.getTypeOfSymbolAtLocation(symbol, source).getProperty('default');
+
+    if (!value) {
+        throw new Error(
+            `compatModules.types: ${id} должен экспортировать значение через export default.`,
+        );
+    }
+
+    const type = checker.getTypeOfSymbolAtLocation(value, source);
+    const variants = type.isUnion() ? type.types : [type];
+    const { Any, Unknown, Never, Void, Undefined, Null } = ts.TypeFlags;
+    const invalid = [Any, Unknown, Never, Void, Undefined, Null];
+
+    // getCompatModule считает любое ложное значение отсутствующим модулем.
+    const unavailable = variants.some((variant) => {
+        if (
+            invalid.includes(variant.flags) ||
+            checker.isTypeAssignableTo(variant, checker.getFalseType())
+        ) {
+            return true;
+        }
+
+        if (!variant.isLiteral()) {
+            return false;
+        }
+
+        const literal = variant.value;
+
+        return typeof literal === 'object' ? literal.base10Value === '0' : !literal;
+    });
+
+    if (unavailable) {
+        throw new Error(
+            `compatModules.types: ${id} должен экспортировать типизированное значение, доступное загрузчику.`,
+        );
+    }
+}
 
 type ResolveModule = (
     specifier: string,
@@ -23,6 +78,7 @@ export function createDeclarationProgram({
     cwd,
     tsconfig,
     entries,
+    compatEntries,
 }: DeclarationProgramOptions) {
     const configFile = ts.readConfigFile(tsconfig, ts.sys.readFile);
 
@@ -77,7 +133,9 @@ export function createDeclarationProgram({
 
     entries.forEach((source, id) => {
         if (!/\.(ts|tsx|mts|cts)$/.test(source) || /\.d\.(ts|mts|cts)$/.test(source)) {
-            throw new Error(`modules.types: ${id}: не найдена TypeScript-точка входа ${source}`);
+            const field = compatEntries?.has(id) ? 'compatModules.types' : 'modules.types';
+
+            throw new Error(`${field}: ${id}: не найдена TypeScript-точка входа ${source}`);
         }
     });
 
@@ -99,6 +157,8 @@ export function createDeclarationProgram({
     if (diagnostics.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)) {
         throw new Error(format(diagnostics));
     }
+
+    compatEntries?.forEach((_, id) => checkCompatExport(ts, program, id, entries.get(id)));
 
     return {
         program,
