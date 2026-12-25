@@ -51,6 +51,6 @@ export function createTypedModuleLoader<Contracts>() {
             ModuleState
         >,
     ) {
-        return createModuleLoader<Contracts[Id], GetResourcesParams, ModuleState>(params);
+        return createModuleLoader(params);
     };
 }

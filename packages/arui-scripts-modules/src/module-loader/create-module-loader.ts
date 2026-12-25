@@ -113,7 +113,8 @@ export function createModuleLoader<
     ...deprecatedHooks
 }: CreateModuleLoaderParams<ModuleExportType, GetResourcesParams, ModuleState>): Loader<
     GetResourcesParams,
-    ModuleExportType
+    ModuleExportType,
+    ModuleState
 > {
     const lifecycleHooks = hooks || deprecatedHooks;
 

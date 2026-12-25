@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { type Loader, type ModuleResources } from '../types';
+import { type BaseModuleState, type Loader, type ModuleResources } from '../types';
 
 import { type LoadingState } from './types';
 
-export type UseModuleLoaderParams<ModuleExportType, GetResourcesParams> = {
-    loader: Loader<GetResourcesParams, ModuleExportType>;
+export type UseModuleLoaderParams<
+    ModuleExportType,
+    GetResourcesParams,
+    ModuleState extends BaseModuleState = BaseModuleState,
+> = {
+    loader: Loader<GetResourcesParams, ModuleExportType, ModuleState>;
     loaderParams?: GetResourcesParams;
 };
 
-export type UseModuleLoaderResult<ModuleExportType> = {
+export type UseModuleLoaderResult<
+    ModuleExportType,
+    ModuleState extends BaseModuleState = BaseModuleState,
+> = {
     /**
      * Состояние загрузки модуля
      */
@@ -21,9 +28,20 @@ export type UseModuleLoaderResult<ModuleExportType> = {
     /**
      * Полный ответ от модуля
      */
-    resources: ModuleResources | undefined;
+    resources: ModuleResources<ModuleState> | undefined;
 };
 
+export function useModuleLoader<
+    ModuleExportType,
+    GetResourcesParams,
+    ModuleState extends BaseModuleState,
+>(
+    params: UseModuleLoaderParams<ModuleExportType, GetResourcesParams, ModuleState>,
+): UseModuleLoaderResult<ModuleExportType, ModuleState>;
+// При выборе между загрузчиками с разным состоянием гарантированы только общие поля.
+export function useModuleLoader<ModuleExportType, GetResourcesParams>(
+    params: UseModuleLoaderParams<ModuleExportType, GetResourcesParams>,
+): UseModuleLoaderResult<ModuleExportType>;
 export function useModuleLoader<ModuleExportType, GetResourcesParams>({
     loader,
     loaderParams,
