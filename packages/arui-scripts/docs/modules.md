@@ -174,8 +174,8 @@ export const mount: ModuleMountFunction<ModuleRunParams> = (targetNode, runParam
 ```tsx
 import { createModuleLoader, MountableModule, useModuleMounter } from '@alfalab/scripts-modules';
 
-// У нас возможности передать типы из приложения-модуля в приложение-хост
-// При желании вы можете вынести эти типы в общую библиотеку и использовать оттуда
+// Без генерации контрактов типы нужно описать вручную
+// или вынести в общую библиотеку. Автоматическая генерация описана ниже.
 type ModuleRunParams = {
     theme: string;
     width: number;
@@ -208,6 +208,202 @@ export const MyAwesomeComponent = () => {
 В целом - минимизируйте их использование.
 Если вам важно чтобы модуль перемонтировался каждый раз при изменении runParams - вы можете сделать это самостоятельно, например добавив
 key в ваш компонент-обертку вокруг модуля.
+
+## Генерация пакета контрактов
+
+Пакет контрактов позволяет хосту использовать типы микрофронта без ручного копирования.
+Микрофронт при сборке создаёт npm-пакет, в котором есть только типы, а хост передаёт их загрузчику модулей.
+После этого TypeScript проверяет идентификатор модуля, `runParams` и серверное состояние.
+
+### В микрофронте
+
+Опишите типы параметров в самом модуле. Из них и собирается контракт:
+
+```tsx
+// ./src/modules/some-widget/index.tsx
+import React from 'react';
+
+import { createReactModule, type ReactModuleProps } from '@alfalab/scripts-modules/react';
+
+type RunParams = {
+    clientId: string;
+    width: number;
+};
+
+const SomeWidget = ({ runParams }: ReactModuleProps<RunParams>) => (
+    <div style={{ width: runParams.width }}>Клиент {runParams.clientId}</div>
+);
+
+export default createReactModule({ Component: SomeWidget });
+```
+
+Подойдут и функции `mount`/`unmount`, и [фабрики](#модули-фабрики), главное указать типы их параметров.
+
+Укажите в конфиге, какие модули экспортировать, и задайте имя npm-пакета с их типами:
+
+```ts
+// ./arui-scripts.config.ts
+import type { PackageSettings } from 'arui-scripts';
+
+const aruiScriptsConfig: PackageSettings = {
+    modules: {
+        shared: {},
+        exposes: {
+            SomeWidget: './src/modules/some-widget/index',
+        },
+        types: {
+            packageName: '@namespace/some-widget-contracts',
+        },
+    },
+};
+
+export default aruiScriptsConfig;
+```
+
+`arui-scripts build` создаст пакет в `<buildPath>/module-contracts`. Его главный файл — карта модулей:
+
+```ts
+// index.d.ts
+export type ModuleContracts = {
+    "SomeWidget": typeof import("./declarations/src/modules/some-widget/index.tsx/index.js");
+};
+```
+
+При стандартном `buildPath` опубликуйте пакет отдельной командой `npm publish ./.build/module-contracts`.
+
+По умолчанию версия берется из `package.json` микрофронта.
+Переопределить ее можно через `modules.types.version`. Сборка проверяет формат semver.
+Чтобы отключить генерацию, например включенную в пресете, задайте `modules.types: false`.
+
+### В хосте
+
+Установите пакет как `devDependency` и добавьте недостающие зависимости из его `peerDependencies`.
+Используйте версию контракта, соответствующую развернутому микрофронту.
+Передайте `ModuleContracts` в `createTypedModuleLoader`:
+
+```tsx
+import React from 'react';
+
+import type { ModuleContracts } from '@namespace/some-widget-contracts';
+import { createModuleFetcher, createTypedModuleLoader, useModuleMounter } from '@alfalab/scripts-modules';
+
+const createLoader = createTypedModuleLoader<ModuleContracts>();
+
+const loader = createLoader({
+    moduleId: 'SomeWidget',
+    hostAppId: 'some-host',
+    getModuleResources: createModuleFetcher({ baseUrl: '/some-widget' }),
+});
+
+export const SomeWidget = () => {
+    const { targetElementRef } = useModuleMounter({
+        loader,
+        runParams: { clientId: '123', width: 300 },
+    });
+
+    return <div ref={targetElementRef} />;
+};
+```
+
+TypeScript проверит `moduleId` и переданные `runParams`:
+
+```ts
+createLoader({ moduleId: 'SomeWidgt', /* ... */ }); // ошибка: такого модуля нет в контракте
+useModuleMounter({ loader, runParams: { clientId: '123', width: '300' } }); // ошибка: width — число
+```
+
+Весь объект `runParams` можно опустить, это ошибкой не считается.
+
+#### Фабрика
+
+Для модуля-фабрики `useModuleFactory` выводит из контракта и параметры, и результат:
+
+```tsx
+// модуль в микрофронте: export const factory = (params: { currency: string }) => ({ rate: 90 });
+const loader = createLoader({
+    moduleId: 'RateFactory',
+    hostAppId: 'some-host',
+    getModuleResources: createModuleFetcher({ baseUrl: '/some-widget' }),
+});
+
+export const Rate = () => {
+    const { module } = useModuleFactory({ loader, runParams: { currency: 'USD' } });
+
+    return <span>{module?.rate.toFixed(2)}</span>; // rate: number
+};
+```
+
+#### Модуль с серверным состоянием
+
+`getModuleResources` должен возвращать состояние, которое ожидает модуль.
+Если модуль описал свой тип состояния, передайте его в `createServerStateModuleFetcher` вторым параметром.
+Сам тип берётся из контракта через `ModuleServerState`:
+
+```tsx
+// модуль в микрофронте: ReactModuleProps<RunParams, BaseModuleState & { balance: number }>
+type WidgetState = ModuleServerState<ModuleContracts['BalanceWidget']>;
+
+const loader = createLoader({
+    moduleId: 'BalanceWidget',
+    hostAppId: 'some-host',
+    // первый параметр — тип loaderParams, если модуль принимает их на сервере
+    getModuleResources: createServerStateModuleFetcher<undefined, WidgetState>({
+        baseUrl: '/some-widget',
+    }),
+});
+```
+
+Тип состояния в модуле должен расширять `BaseModuleState`, иначе хуки не примут загрузчик.
+Ответ сервера во время работы не проверяется, как и в обычном загрузчике.
+
+#### SSR-модуль
+
+`createTypedSsrMounter` принимает только идентификаторы монтируемых модулей и выводит тип `runParams` из контракта:
+
+```tsx
+import type { ModuleContracts } from '@namespace/some-widget-contracts';
+import { createServerStateModuleFetcher } from '@alfalab/scripts-modules';
+import { createTypedSsrMounter } from '@alfalab/scripts-modules/ssr';
+
+const createMounter = createTypedSsrMounter<ModuleContracts>();
+
+const { ModuleComponent } = createMounter({
+    moduleId: 'SomeWidget',
+    hostAppId: 'some-host',
+    getModuleResources: createServerStateModuleFetcher({ baseUrl: '/some-widget' }),
+});
+
+export const SomeWidget = () => (
+    <ModuleComponent instanceId='some-widget' runParams={{ clientId: '123', width: 300 }} />
+);
+```
+
+Если `moduleId` может принимать несколько значений, переданные `runParams` должны подходить каждому модулю.
+
+Рабочий пример есть в репозитории: [модуль](../../example-modules/src/modules/contract-demo/index.ts),
+[хост](../../example/module-contracts-demo/client.tsx) и [проверка типов](../../example/module-contracts-demo/contract.typecheck.ts).
+
+### Требования и ограничения
+
+Микрофронт:
+
+- Для генерации нужен TypeScript от 5.3 до 6.x. TypeScript 7 не даёт JS Compiler API, и `build` с `modules.types` на нём завершается ошибкой.
+- Точки входа модулей должны быть написаны на TypeScript. Compat-модули и project references не поддерживаются.
+- В публичных типах используйте оригинальные имена npm-пакетов. Импорты должны разрешаться в те же декларации без специальных условий из конфига микрофронта.
+- Реализация модуля может импортировать файлы вне каталога проекта (например, соседний пакет монорепы через `paths`), но публичные типы модуля на них ссылаться не должны.
+- Генератор проверяет типы всех файлов из `tsconfig.json`, как и production-сборка.
+- `mount` должен возвращать `void` или `Promise<void>`, иначе хуки хоста не примут загрузчик.
+- Глобальные типы из пакетов, подключённых только через `types` в `tsconfig.json`, не публикуются. Например, если фабрика возвращает результат `setTimeout`, а в `types` указан `node`, задайте тип результата явно.
+- Дополнения npm-типов (`declare module 'lib'`) попадают в пакет, только если дополненный тип использует сам публичный тип. Если он встречается лишь внутри деклараций другого npm-пакета, хост увидит его без дополнения.
+- В пакете нет значений, только типы. Поэтому вместо `enum` в `runParams` используйте объединения строк: иначе хосту неоткуда взять значение.
+- Каталог `<buildPath>/module-contracts` зарезервирован для пакета типов. Укажите отдельный путь для ресурсов сборки.
+- В режиме `clientOnly` nginx раздаёт весь `buildPath`, поэтому файлы пакета будут доступны по адресу `/module-contracts/`.
+
+Хост:
+
+- Нужен TypeScript 5.3 или новее. Более новая версия может потребоваться самим декларациям микрофронта или его зависимостей, поэтому проверяйте пакет той версией, которую использует хост.
+- Пакет проверяется с `moduleResolution: bundler`, как в `arui-scripts/tsconfig.json`. Если публичные типы импортируют подпуть пакета без `exports`, например `@alfalab/core-components/button`, хост с `nodenext` такой импорт не найдёт.
+- CommonJS-файлы хоста с `moduleResolution: node16` не поддерживаются: используйте `bundler` или `nodenext` (TypeScript 5.8 и новее).
 
 # Возможность управления модулями с сервера
 Сами модули используются только на клиентской части приложения. Но, в некоторых случаях, может быть полезно иметь возможность
@@ -994,6 +1190,10 @@ type Modules = {
     };
     shared?: (string | SharedObject)[] | SharedObject; // конфигурация shared параметра для ModuleFederationPlugin
     shareScope?: string // скоуп который будет присваиваться модулям в shared если иное имя не будет задано в sharedConfig. Значение по умолчанию - 'default'
+    types?: false | { // генерация npm-пакета с типами модулей из exposes. По умолчанию выключена
+        packageName: string; // имя npm-пакета
+        version?: string; // версия пакета в формате semver. По умолчанию берется из package.json приложения
+    };
     options?: { // дополнительные настройки модулей
         cssPrefix?: false | string; // префикс, который будет добавляться ко всем css стилям
         useSeparateBuild?: boolean; // использовать ли отдельную сборку для wmf. Влияет на то, к чему будет применяться cssPrefix. Если false - cssPrefix применится ко всей сборке приложения

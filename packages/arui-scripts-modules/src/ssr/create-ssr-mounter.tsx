@@ -75,6 +75,7 @@ export type CreateSsrMounterOptions<
     RunParams,
     GetResourcesParams,
     ModuleState extends BaseModuleState,
+    ModuleType = MountableModule<RunParams, ModuleState>,
 > = {
     /** id загружаемого модуля */
     moduleId: string;
@@ -95,11 +96,7 @@ export type CreateSsrMounterOptions<
      */
     stylesMode?: StylesMode;
 } & Omit<
-    CreateModuleLoaderParams<
-        MountableModule<RunParams, ModuleState>,
-        GetResourcesParams,
-        ModuleState
-    >,
+    CreateModuleLoaderParams<ModuleType, GetResourcesParams, ModuleState>,
     'moduleId' | 'hostAppId' | 'getModuleResources'
 >;
 
@@ -156,10 +153,10 @@ export function createSsrMounter<
             loader = createModuleLoader<ModuleType, GetResourcesParams, ModuleState>({
                 moduleId,
                 hostAppId,
-                getModuleResources: createEmbeddedModuleFetcher<GetResourcesParams>({
+                getModuleResources: createEmbeddedModuleFetcher({
                     instanceId,
-                    fallback: getModuleResources as ModuleResourcesGetter<GetResourcesParams>,
-                }) as ModuleResourcesGetter<GetResourcesParams, ModuleState>,
+                    fallback: getModuleResources,
+                }),
                 ...loaderOptions,
             });
             clientLoaders.set(instanceId, loader);

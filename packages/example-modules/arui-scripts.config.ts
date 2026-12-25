@@ -34,12 +34,16 @@ const aruiScriptsConfig: PackageSettings = {
         },
     },
     modules: {
+        types: {
+            packageName: '@alfalab/example-module-contracts',
+        },
         shared: {
             react: '^17.0.0',
             'react-dom': '^17.0.0',
         },
         exposes: {
             Module: './src/modules/module/index',
+            ContractDemo: './src/modules/contract-demo/index',
             ServerStateFactoryModule: './src/modules/server-state-factory-module/index',
             ServerStateModule: './src/modules/server-state-module/index',
             ModuleAbstract: './src/modules/module-abstract/index',

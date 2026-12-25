@@ -3,7 +3,11 @@ module.exports = {
     extends: [require.resolve('arui-presets-lint/eslint')],
     parserOptions: {
         tsconfigRootDir: __dirname,
-        project: ['./tsconfig.eslint.json', './validate-build/tsconfig.json'],
+        project: [
+            './tsconfig.eslint.json',
+            './validate-build/tsconfig.json',
+            './module-contracts-demo/tsconfig.json',
+        ],
     },
     settings: {
         react: {
