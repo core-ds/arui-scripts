@@ -51,7 +51,8 @@ export function createPortableProject(
     options: Record<string, unknown> = {},
     exposes: Record<string, string> = { Widget: './src/index' },
 ) {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arui-portable-contract-'));
+    // Как process.cwd() и Rspack, используем реальный путь, даже если tmpdir является симлинком.
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'arui-portable-contract-')));
     const cwd = path.join(root, 'provider');
     const tsconfig = path.join(cwd, 'tsconfig.json');
 

@@ -20,12 +20,16 @@ const MODULE_CONTRACTS_DIRECTORY = 'module-contracts';
  */
 const SUPPORTED_TYPESCRIPT = '>=5.3.0 <7.0.0-0';
 
-function requireCompilerApi(cwd: string) {
+function moduleTypesField(config: AppContextWithConfigs) {
+    return config.modules?.types ? 'modules.types' : 'compatModules.types';
+}
+
+function requireCompilerApi(cwd: string, field: string) {
     const { version } = getProjectTypeScript(cwd);
 
     if (!satisfies(version, SUPPORTED_TYPESCRIPT, { includePrerelease: true })) {
         throw new Error(
-            `modules.types: генерации нужен TypeScript 5.3–6.x с JS Compiler API, в проекте ${version}.`,
+            `${field}: генерации нужен TypeScript 5.3–6.x с JS Compiler API, в проекте ${version}.`,
         );
     }
 
@@ -44,7 +48,7 @@ export function checkModuleContractsOutput(
         path.resolve(config.serverOutputPath, config.serverOutput),
     ],
 ) {
-    if (!config.modules?.types) {
+    if (!config.modules?.types && !config.compatModules?.types) {
         return;
     }
 
@@ -53,8 +57,10 @@ export function checkModuleContractsOutput(
     const overlap = outputs.filter(Boolean).find((output) => isInside(directory, output));
 
     if (overlap) {
+        const field = moduleTypesField(config);
+
         throw new Error(
-            `modules.types: каталог пакета контрактов ${directory} пересекается с выходом сборки ${overlap}.`,
+            `${field}: каталог пакета контрактов ${directory} пересекается с выходом сборки ${overlap}.`,
         );
     }
 }
@@ -70,12 +76,11 @@ export function buildModuleContracts(
         return undefined;
     }
 
+    const field = moduleTypesField(config);
     const version = valid(settings.version ?? config.version);
 
     if (!version) {
-        throw new Error(
-            'modules.types: укажите SemVer-версию в modules.types.version или в package.json приложения.',
-        );
+        throw new Error(`Укажите SemVer-версию в ${field}.version или в package.json приложения.`);
     }
 
     const directory = moduleContractsPath(config);
@@ -83,13 +88,14 @@ export function buildModuleContracts(
     // Пакет прошлого запуска не должен пережить неудачную генерацию.
     fs.rmSync(directory, { recursive: true, force: true });
 
-    const ts = requireCompilerApi(config.cwd);
+    const ts = requireCompilerApi(config.cwd, field);
 
     const { files, peerDependencies, external } = generateModuleDeclarations({
         ts,
         cwd: config.cwd,
         tsconfig: settings.tsconfig,
         entries,
+        compatEntries: settings.compatEntries,
     });
 
     files.set(

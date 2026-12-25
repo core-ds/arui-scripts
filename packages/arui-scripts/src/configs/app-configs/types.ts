@@ -99,6 +99,8 @@ export type AppConfigs = {
     // Modules
     disableModulesSupport: boolean;
     compatModules: {
+        /** Пакет типов только для точек входа с contract: 'default'. */
+        types?: false | ModuleTypesConfig;
         shared?: {
             [libraryName: string]: string;
         };
@@ -130,8 +132,10 @@ export type ModuleConfigBase = {
 };
 
 type CompatModuleConfigBase = {
-    cssPrefix?: false | string;
     entry: string;
+    /** В window под ID модуля зарегистрировано значение из default-экспорта. */
+    contract?: false | 'default';
+    cssPrefix?: false | string;
     externals?: Record<string, string>;
 };
 
