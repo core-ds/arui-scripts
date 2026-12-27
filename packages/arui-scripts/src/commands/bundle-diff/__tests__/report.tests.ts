@@ -57,7 +57,7 @@ it('generates native HTML/JSON reports and summarizes assets without source maps
 
     const comment = await fs.readFile(path.join(output, 'comment.md'), 'utf8');
 
-    expect(comment).toContain('| 📄 JavaScript | 1.5 KB | 1 KB | +512 B (+50.0%) |');
+    expect(comment).toContain('| 📄 JavaScript | 1.5 KB | 1 KB | 🔴 +512 B (+50.0%) |');
     expect(comment).toContain('https://binary/reports/build-1/client-0.html');
     expect(comment).toContain('develop @ def');
     expect(await fs.readJson(path.join(output, 'summary.json'))).toEqual({
@@ -68,7 +68,7 @@ it('generates native HTML/JSON reports and summarizes assets without source maps
     expect(execute).toHaveBeenCalledTimes(2);
 });
 
-it('leaves baseline cells empty and removes stale reports when no baseline is available', async () => {
+it('hides baseline columns and removes stale reports when no baseline is available', async () => {
     const current = await createSnapshot(directory, 'current', [{ name: 'main', js: 100 }]);
     const output = path.join(directory, 'diff');
 
@@ -78,9 +78,9 @@ it('leaves baseline cells empty and removes stale reports when no baseline is av
 
     const comment = await fs.readFile(path.join(output, 'comment.md'), 'utf8');
 
-    expect(comment).toContain('| 📄 JavaScript | 100 B |  |  |');
+    expect(comment).toContain('| 📄 JavaScript | 100 B |\n');
     expect(comment).toContain('Baseline для точного коммита');
-    expect(comment).not.toContain('Bundle Diff Report:');
+    expect(comment).not.toContain('Открыть HTML отчет Rsdoctor');
     expect(await fs.readJson(path.join(output, 'summary.json'))).toEqual({
         current: { total: 300, js: 100, css: 100, html: 20, other: 80 },
         baseline: null,
@@ -107,7 +107,7 @@ it('reports a baseline collected by another Rsdoctor version instead of failing'
 
     const comment = await fs.readFile(path.join(output, 'comment.md'), 'utf8');
 
-    expect(comment).toContain('| 📄 JavaScript | 100 B |  |  |');
+    expect(comment).toContain('| 📄 JavaScript | 100 B |\n');
     expect(comment).toContain('Baseline несовместим с текущей сборкой');
     expect(comment).not.toContain('Baseline для точного коммита');
     expect((await fs.readJson(path.join(output, 'summary.json'))).baseline).toBeNull();
@@ -160,9 +160,9 @@ it('matches configurations by name and includes added and removed bundles in siz
 
     const comment = await fs.readFile(path.join(output, 'comment.md'), 'utf8');
 
-    expect(comment).toContain('Новая клиентская конфигурация: new');
-    expect(comment).toContain('Удаленная клиентская конфигурация: removed');
-    expect(comment).toContain('| 📄 JavaScript | 500 B | 300 B | +200 B (+66.7%) |');
+    expect(comment).toContain('Новая клиентская конфигурация: `new`');
+    expect(comment).toContain('Удаленная клиентская конфигурация: `removed`');
+    expect(comment).toContain('| 📄 JavaScript | 500 B | 300 B | 🔴 +200 B (+66.7%) |');
     expect(execute).toHaveBeenCalledTimes(2);
     expect(await fs.pathExists(path.join(output, 'client-1.html'))).toBe(false);
 });
@@ -205,9 +205,9 @@ it('generates separate reports for every matching configuration regardless of ba
 
     const comment = await fs.readFile(path.join(output, 'comment.md'), 'utf8');
 
-    expect(comment).toContain('[📦 Bundle Diff Report: classic](client-0.html)');
-    expect(comment).toContain('[📦 Bundle Diff Report: reactless](client-1.html)');
-    expect(comment).toContain('| 📄 JavaScript | 4 KB | 3 KB | +1 KB (+33.3%) |');
+    expect(comment).toContain('`classic`  \n[📦 Открыть HTML отчет Rsdoctor](client-0.html)');
+    expect(comment).toContain('`reactless`  \n[📦 Открыть HTML отчет Rsdoctor](client-1.html)');
+    expect(comment).toContain('| 📄 JavaScript | 4 KB | 3 KB | 🔴 +1 KB (+33.3%) |');
 });
 
 it('removes only generated artifacts and preserves snapshots and unrelated output files', async () => {
