@@ -152,6 +152,7 @@
         "@types/webpack-bundle-analyzer": "4.7.0",
         "@types/webpack-node-externals": "^3.0.0",
         "babel-plugin-transform-import-meta": "^2.3.3",
+        "marked": "15.0.12",
         "type-fest": "2.19.0",
         "typescript": "6.0.2"
     },

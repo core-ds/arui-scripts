@@ -42,7 +42,9 @@ arui-scripts bundle-diff --current rsdoctor/current --baseline rsdoctor/baseline
 Команда `bundle-diff` не скачивает baseline автоматически. При запуске в CI/CD настройте
 получение и сохранение snapshot в пайплайне (при локальном запуске нужно подготовить вручную).
 
-Команда создает HTML/JSON diff и markdown комментарий с таблицей размеров и ссылками на отчеты.
+Команда создает HTML/JSON diff и комментарий `📦 Bundle Size Report` с размерами файлов и ссылками на отчеты.
+При наличии данных о чанках строка `Initial JavaScript` показывает стартовый JS для каждой точки входа.
+Без baseline таблица содержит только текущие размеры.
 Подробнее, включая использование в CI, в [документации bundle-diff](docs/commands.md#bundle-diff).
 
 Использование

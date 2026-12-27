@@ -22,4 +22,6 @@ npx create-arui-scripts-app my-app
 `start`, `start:prod`, `build`, `docker-build`, `docker-build:compiled`, `test`, `test:vitest`,
 `archive-build`, `bundle-analyze`, `bundle-diff`, `ensure-yarn`, `changelog`.
 
+Команда [`bundle-diff`](commands.md#bundle-diff) формирует `comment.md` для PR и `summary.json` с размерами в байтах. Сравнение со стартовым JavaScript целевой ветки доступно при передаче `--baseline` и наличии данных о чанках.
+
 При production-сборке можно включить [проверку размера начального JS и CSS](settings.md#buildsizebudgets). Лимиты задаются через `buildSizeBudgets`; их превышение завершает сборку с ненулевым кодом.
