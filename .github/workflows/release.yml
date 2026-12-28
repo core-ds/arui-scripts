@@ -14,7 +14,13 @@ permissions:
   id-token: write # to use OpenID Connect token for trusted publishing (changesets/action)
 
 jobs:
+  dependency-audit:
+    uses: ./.github/workflows/dependency-review.yml
+    permissions:
+      contents: read
+
   release:
+    needs: dependency-audit
     name: Release
     runs-on: ubuntu-latest
     steps:
