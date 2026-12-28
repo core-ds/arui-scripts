@@ -27,7 +27,7 @@ __metadata:
     jiti: "npm:^2.4.2"
     semver: "npm:^7.8.6"
     shelljs: "npm:0.8.5"
-    tar: "npm:8.0.2"
+    tar: "npm:8.0.3"
     ts-jest: "npm:29.1.0"
     typescript: "npm:6.0.2"
   bin:
@@ -7406,7 +7406,7 @@ __metadata:
     style-loader: "npm:3.3.3"
     swc-loader: "npm:^0.2.6"
     swc-plugin-coverage-instrument: "npm:0.0.33"
-    tar: "npm:8.0.2"
+    tar: "npm:8.0.3"
     terser-webpack-plugin: "npm:5.3.14"
     ts-checker-rspack-plugin: "npm:^1.6.1"
     ts-jest: "npm:29.1.0"
@@ -20074,10 +20074,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.0.2":
-  version: 8.0.2
-  resolution: "tar@npm:8.0.2"
-  checksum: 10/18b840fa41443597a2d0e372550336e95f1aef4cea7618ca8832b279361cfbe5b3048ddec32f8a7361ca18a8deedad8ddedf4f8c168f5062017ad8d6dc629f53
+"tar@npm:8.0.3":
+  version: 8.0.3
+  resolution: "tar@npm:8.0.3"
+  checksum: 10/55c098ab9bc2786c7488f1075a071c3b11b7e44aef2ad70247dfd6bb1c04542f78415084c8a07b2b595c481cfde3951bdd027701861816c3bf16dc7278eeee6e
   languageName: node
   linkType: hard
 
