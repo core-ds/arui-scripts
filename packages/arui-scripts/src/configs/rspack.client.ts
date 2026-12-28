@@ -8,6 +8,7 @@ import {
     CssExtractRspackPlugin,
     DefinePlugin,
     IgnorePlugin,
+    LightningCssMinimizerRspackPlugin,
     NormalModuleReplacementPlugin,
     type RspackPluginInstance,
     type RuleSetRule,
@@ -73,7 +74,16 @@ function getMinimizeConfig(mode: 'dev' | 'prod') {
     if (mode === 'prod') {
         return {
             minimize: true,
-            minimizer: [new SwcJsMinimizerRspackPlugin(), new CssMinimizerPlugin()].filter(Boolean),
+            minimizer: [
+                new SwcJsMinimizerRspackPlugin(),
+                configs.cssMinifier === 'lightningcss'
+                    ? new LightningCssMinimizerRspackPlugin({
+                          // CSS Modules обрабатываются css-loader, а не встроенным CSS pipeline Rspack.
+                          removeUnusedLocalIdents: false,
+                          minimizerOptions: { errorRecovery: false },
+                      })
+                    : new CssMinimizerPlugin(),
+            ],
         };
     }
 
